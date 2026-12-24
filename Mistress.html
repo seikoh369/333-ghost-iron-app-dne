@@ -139,7 +139,7 @@ async function send() {
   try {
     const r = await fetch(S.url.replace(/\/$/,"") + "/chat/completions", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + S.key },
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + S.key.replace(/[^\x20-\x7E]/g, "").trim() },
       body: JSON.stringify({ model: S.model, messages: [{role:"system", content: systemPrompt()}].concat(S.history.slice(-20)) })
     });
     const data = await r.json();
@@ -149,7 +149,7 @@ async function send() {
   } catch (e) { thinking.remove(); chatEl("sys","Error: " + e.message); }
 }
 function saveCfg() {
-  S.url = cfg_url.value || DEFAULTS.url; S.key = cfg_key.value; S.model = cfg_model.value || DEFAULTS.model;
+  S.url = (cfg_url.value || DEFAULTS.url).replace(/[^\x20-\x7E]/g, "").trim(); S.key = cfg_key.value.replace(/[^\x20-\x7E]/g, "").trim(); S.model = (cfg_model.value || DEFAULTS.model).replace(/[^\x20-\x7E]/g, "").trim();
   S.repo = cfg_repo.value; S.token = cfg_token.value;
   if (cfg_theme.value.trim()) { try { Object.assign(S.theme, JSON.parse(cfg_theme.value)); applyTheme(); } catch(e){} }
   save(); document.getElementById("panel").classList.remove("open");
