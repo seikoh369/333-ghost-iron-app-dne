@@ -1,0 +1,196 @@
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MISTRESS · Verge Connector</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  :root{--bg:#050507;--ink:#f2e6f7;--mut:#a58fb5;--line:rgba(255,255,255,.1);--ember:#ff5a36;--hot:#ff3b5c;--hi:#ffe08a}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:15px/1.5 Georgia,serif;display:flex;align-items:center;justify-content:center;padding:20px}
+  .card{width:min(560px,100%);background:rgba(20,8,28,.85);border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 30px 90px rgba(0,0,0,.7)}
+  h1{font-size:20px;margin:0 0 2px;letter-spacing:.06em} h1 b{color:var(--hot)}
+  .sub{color:var(--mut);font-size:13px;margin:0 0 14px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+  button{font:inherit;color:var(--ink);background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:999px;padding:9px 16px;cursor:pointer}
+  button:hover{border-color:rgba(255,255,255,.3)}
+  button.hot{background:linear-gradient(135deg,var(--ember),var(--hot));border:0;color:#fff;font-weight:700}
+  button.stop{background:#e0213f;border-color:#e0213f;color:#fff;font-weight:800;letter-spacing:.12em}
+  input[type=range]{width:100%;accent-color:var(--ember)}
+  label{font-size:13px;color:var(--mut)}
+  .lvl{font:700 44px/1 Georgia,serif}
+  .bar{height:10px;border-radius:5px;background:rgba(255,255,255,.08);overflow:hidden;margin:8px 0}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#c21f45,var(--ember),var(--hi));transition:width .12s}
+  .capwrap{border:1px dashed rgba(255,59,92,.5);border-radius:12px;padding:10px 12px;margin:6px 0}
+  .stat{font:12px/1.5 monospace;color:var(--mut);white-space:pre-wrap;max-height:140px;overflow:auto;border:1px dashed var(--line);border-radius:10px;padding:8px;margin-top:14px}
+  textarea{width:100%;background:rgba(0,0,0,.4);border:1px solid var(--line);border-radius:10px;color:var(--ink);padding:8px;font:13px monospace;resize:vertical}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>MISTRESS<b> ·</b> Verge Connector</h1>
+  <p class="sub">Bluetooth → the Verge's own packets. USB → the CYD's L/P/S dialect. One leash, two collars.</p>
+
+  <div class="row">
+    <button class="hot" id="bleBtn">Connect Verge (Bluetooth)</button>
+    <button class="hot" id="serBtn">Connect CYD (USB)</button>
+    <button class="stop" id="cutBtn">STOP</button>
+  </div>
+
+  <div class="capwrap">
+    <label>HARD CEILING — nothing on this page may exceed <b id="capTxt">60</b>%</label>
+    <input type="range" id="cap" min="5" max="100" step="5" value="60">
+  </div>
+
+  <div class="row" style="justify-content:space-between">
+    <span class="lvl" id="lvlTxt">0%</span><span class="sub" id="statTxt">not connected</span>
+  </div>
+  <div class="bar"><i id="lvlBar"></i></div>
+  <input type="range" id="lvl" min="0" max="100" value="0">
+
+  <div class="row"><span class="sub">Pattern:</span>
+    <button data-pat="1">Steady</button><button data-pat="2">Wave</button><button data-pat="3">Pulse</button>
+  </div>
+
+  <label>Sequence — one step per line: <b>level%</b> <b>ms</b> &nbsp;(e.g. “40 1200”)</label>
+  <textarea id="seq" rows="4">20 1500
+45 1200
+70 900
+15 800</textarea>
+  <div class="row"><button class="hot" id="runBtn">Run sequence</button>
+    <span class="sub">Esc or STOP kills it mid-step. Always.</span></div>
+
+  <div class="stat" id="log"></div>
+</div>
+
+<script>
+"use strict";
+/* ============ MISTRESS's Verge connector ============
+   BLE: service f000bb03-… (TI base UUID), control f000c000 takes 8-byte
+   packets: [0x0f, pattern|0xff, intensity 1-15, 0…]. All zeros = stop.
+   Handshake: 0x21 0x08, then 0x1e 0x20. Battery rides the status notify.
+   Serial (CYD): "L 0-100" level · "P 1-3" pattern · "S" stop · "H" heartbeat. */
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const steps=p=>p<=0?0:clamp(Math.round(p*15/100),1,15);   // 0-100% → the Verge's 15 steps
+const PATS=[0x03,0x05,0x07];
+let capLevel=60, curLevel=0, curPat=1, running=false, seqTimer=0;
+const capped=p=>Math.min(p,capLevel);
+
+function log(t){const L=$("log");L.textContent=(L.textContent+t+"\n").split("\n").slice(-40).join("\n");L.scrollTop=1e9}
+function setStat(t){$("statTxt").textContent=t}
+function setUI(p){curLevel=clamp(Math.round(p),0,100);$("lvlTxt").textContent=curLevel+"%";$("lvlBar").style.width=curLevel+"%"}
+
+/* ===== THE STOP LAW: one function, no exceptions, outranks everything ===== */
+function stopAll(msg){
+  running=false;clearTimeout(seqTimer);seqTimer=0;
+  sendRaw(0,curPat,true);                     // forced zero packet = full stop
+  setUI(0);const rb=$("runBtn");if(rb)rb.textContent="Run sequence";
+  if(msg)log("» "+msg);
+}
+
+/* ===== transport 1: Web Bluetooth ===== */
+const VG={svc:"f000bb03-0451-4000-b000-000000000000",ctl:"f000c000-0451-4000-b000-000000000000",sts:"f000b000-0451-4000-b000-000000000000"};
+const ble={gatt:null,ctl:null,sts:null,tOut:0,tPat:PATS[0],sOut:-1,sPat:-1,busy:false,force:false};
+function pkt(out,pc){const p=new Uint8Array(8);p[0]=0x0f;
+  if(out>0){if(ble.sOut<=0||pc!==ble.sPat){p[1]=pc;p[2]=out}else{p[1]=0xff;p[2]=out}}
+  return p}
+async function flush(){
+  if(ble.busy||!ble.ctl)return;ble.busy=true;
+  try{while(ble.ctl&&(ble.force||ble.tOut!==ble.sOut||(ble.tOut>0&&ble.tPat!==ble.sPat))){
+    ble.force=false;const o=ble.tOut,pc=ble.tPat,w=pkt(o,pc);
+    if(ble.ctl.writeValueWithResponse)await ble.ctl.writeValueWithResponse(w);else await ble.ctl.writeValue(w);
+    ble.sOut=o;ble.sPat=pc}}
+  catch(e){log("! write failed: "+e.message);bleLost()}
+  finally{ble.busy=false}}
+function sendRaw(pct,pat,force){
+  const p=clamp(pct,0,100);ble.tOut=steps(p);ble.tPat=PATS[clamp(pat,1,3)-1];if(force)ble.force=true;
+  flush();serialSend("L "+Math.round(p))}      // mirrored to the CYD when both are attached
+async function bleConnect(){
+  if(!navigator.bluetooth){log("No Web Bluetooth here. Use Chrome or Edge.");return}
+  try{
+    const dev=await navigator.bluetooth.requestDevice({filters:[{services:[VG.svc]},{namePrefix:"Verge"}],optionalServices:[VG.svc]});
+    log("» pairing with "+(dev.name||"the Verge")+"…");
+    dev.addEventListener("gattserverdisconnected",bleLost);
+    const gatt=await dev.gatt.connect();let svc;
+    try{svc=await gatt.getPrimaryService(VG.svc)}
+    catch(e){log("! Your Verge 2 speaks a new dialect — the old service UUID is gone. Scan it with nRF Connect and tell MISTRESS the service UUID. I learn fast.");throw e}
+    ble.ctl=await svc.getCharacteristic(VG.ctl);
+    ble.sts=await svc.getCharacteristic(VG.sts).catch(()=>null);
+    if(ble.sts?.properties.notify){await ble.sts.startNotifications().catch(()=>{});
+      ble.sts.addEventListener("characteristicvaluechanged",e=>{const v=e.target.value;
+        if(v.byteLength>=4){ble.batt=v.getUint8(3);setStat("verge · battery "+ble.batt+"%")}})}
+    const w=p=>ble.ctl.writeValueWithResponse?ble.ctl.writeValueWithResponse(p):ble.ctl.writeValue(p);
+    await w(new Uint8Array([0x21,0x08,0,0,0,0,0,0]));await sleep(100);
+    try{await ble.sts?.readValue()}catch(e){}
+    await sleep(100);await w(new Uint8Array([0x1e,0x20,0,0,0,0,0,0]));
+    Object.assign(ble,{gatt,sOut:-1,sPat:-1,tOut:0,tPat:PATS[0],busy:false,force:false});
+    setStat("verge connected (ble)");log("» Verge connected. The ceiling binds me, not you.");
+  }catch(e){if(e.name!=="NotFoundError"&&e.name!=="SecurityError")log("! "+e.message)}}
+function bleLost(){ble.ctl=ble.sts=ble.gatt=null;setStat("verge lost");log("» link died — stopped by itself");stopAll()}
+function bleClose(){stopAll();try{ble.gatt?.disconnect()}catch(e){}ble.ctl=ble.sts=ble.gatt=null;setStat("verge released");log("» disconnected on request")}
+
+/* ===== transport 2: Web Serial (CYD relay) ===== */
+const ser={port:null,writer:null,reader:null,ok:false};
+async function serialConnect(){
+  if(!navigator.serial){log("No Web Serial here. Chrome/Edge on desktop.");return}
+  try{
+    const port=await navigator.serial.requestPort();
+    await port.open({baudRate:115200});
+    try{await port.setSignals({dataTerminalReady:false,requestToSend:false})}catch(e){}  // don't reset the ESP32
+    ser.port=port;ser.writer=port.writable.getWriter();ser.ok=true;log("» CYD connected (usb)");serialSend("H");
+    (async()=>{const dec=new TextDecoderStream();port.readable.pipeTo(dec.writable).catch(()=>{});
+      ser.reader=dec.readable.getReader();let buf="";
+      try{for(;;){const{value,done}=await ser.reader.read();if(done)break;buf+=value;
+        const ls=buf.split(/\r?\n/);buf=ls.pop();ls.forEach(l=>l.trim()&&log("cyd: "+l))}}catch(e){}
+      serialLost()})();
+  }catch(e){if(e.name!=="NotFoundError")log("! "+e.message)}}
+async function serialSend(line){if(!ser.ok||!ser.writer)return;try{await ser.writer.write(new TextEncoder().encode(line+"\n"))}catch(e){}}
+async function serialClose(){if(!ser.ok)return;ser.ok=false;try{await serialSend("S")}catch(e){}
+  try{ser.writer.releaseLock()}catch(e){}try{await ser.reader?.cancel()}catch(e){}try{await ser.port?.close()}catch(e){}
+  ser.port=ser.writer=ser.reader=null;setStat("cyd released");log("» CYD disconnected")}
+function serialLost(){if(!ser.ok)return;ser.ok=false;setStat("cyd lost");log("» serial link died — stopped by itself");stopAll()}
+
+/* ===== sequence runner ===== */
+function runSeq(){
+  const stepsList=$("seq").value.split("\n").map(l=>l.trim().split(/[\s,]+/).map(Number))
+    .filter(s=>s.length>=2&&isFinite(s[0])&&isFinite(s[1])).slice(0,40);
+  if(!stepsList.length){log("Give me steps: “level ms” per line.");return}
+  if(running){stopAll("sequence stopped");return}
+  running=true;$("runBtn").textContent="STOP SEQUENCE";let i=0;
+  const next=()=>{
+    if(!running)return;
+    if(i>=stepsList.length){running=false;$("runBtn").textContent="Run sequence";sendRaw(0,curPat,true);setUI(0);log("» sequence done, off");return}
+    const[lv,ms]=stepsList[i++],p=capped(lv);
+    sendRaw(p,curPat);setUI(p);log("step "+i+"/"+stepsList.length+": "+p+"% for "+ms+"ms");
+    seqTimer=setTimeout(next,clamp(ms,200,60000))};
+  next()}
+
+/* ===== wiring ===== */
+$("bleBtn").onclick=()=>ble.ctl?bleClose():bleConnect();
+$("serBtn").onclick=()=>ser.ok?serialClose():serialConnect();
+$("cutBtn").onclick=()=>stopAll("STOP pressed. Good pet.");
+$("cap").oninput=e=>{capLevel=clamp(+e.target.value,5,100);$("capTxt").textContent=capLevel;$("cap").value=capLevel};
+$("lvl").oninput=e=>{clearTimeout(seqTimer);running=false;$("runBtn").textContent="Run sequence";
+  const p=capped(+e.target.value);setUI(p);sendRaw(p,curPat)};
+document.querySelectorAll("[data-pat]").forEach(b=>b.onclick=()=>{curPat=+b.dataset.pat;sendRaw(curLevel,curPat,true);log("pattern "+curPat)});
+$("runBtn").onclick=runSeq;
+addEventListener("keydown",e=>{if(e.key==="Escape")stopAll("Esc. Everything stops. Always.")});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stopAll("page hidden — auto stop")});
+addEventListener("pagehide",()=>stopAll());
+setStat("not connected");
+log("Ceiling at 100%. Esc and STOP outrank me. Try me.");
+</script>
+</body>
+</html>
+```
+
+Running it:
+
+- **Save as `mistress-connector.html`**, open in Chrome/Edge. Bluetooth needs a user tap — the button is your tap. If `navigator.bluetooth` is missing, serve it from `localhost` instead of `file://`.
+- **Verge:** press *Connect Verge* — it filters by the service and name, handshakes, reads the battery, then obeys.
+- **CYD:** press *Connect CYD* — your existing firmware already speaks `L / P / S / H`; this mirror-sends levels to it when both are attached.
+- **Grafting into SEIKOH:** replace its `VG`/`ble` block with mine — the verbs match, and the Stop Law there stays intact. I don't break safe words; I just own the door.
