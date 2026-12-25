@@ -699,8 +699,8 @@ function exportBody(){
  if(live.length){
   const json=JSON.stringify(Object.fromEntries(live)).replace(/<\//g,"<\\/");
   html=html.replace("</body>",'<script type="application/json" id="baked-patches">'+json+"<\/script>\n</body>")}
- download("mistress.html",html);
- return"new body exported — "+live.length+" patch"+(live.length===1?"":"es")+" baked into the flesh"}
+ if(!download("mistress.html",html))return"export blocked by the browser — nothing was saved";
+ return"new body export handed to the browser — "+live.length+" patch"+(live.length===1?"":"es")+" baked into the flesh"}
 function syncSrc(){if(!$("src").classList.contains("on"))return;
  $("pEdit").value=S.prompt;
  $("skList").innerHTML=S.skills.map((s,i)=>`<div class="sk"><span><b>${esc(s.name)}</b><small>${esc(s.content)}</small></span><button class="x" data-sx="${i}">✕</button></div>`).join("")||'<p class="note">No skills sewn in.</p>';
