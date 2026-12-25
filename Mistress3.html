@@ -779,7 +779,7 @@ $("ghAuto").onchange=()=>{saveGh();toast(GH.auto?"She saves without asking":"She
 $("ghTest").onclick=async()=>{saveGh();if(!GH.token){toast("Paste the token first");return}
  try{await ghApi("GET");toast("GitHub: token works, file found",5000)}catch(e){toast("GitHub "+e.message,6000)}};
 $("setX").onclick=()=>$("set").classList.remove("on");
-function saveCfg(){S.cfg.base=$("cfgBase").value.trim()||S.cfg.base;S.cfg.key=$("cfgKey").value.trim();S.cfg.model=$("cfgModel").value.trim();S.cfg.code=$("cfgCode").value.trim();S.cfg.big=$("cfgBig").value.trim();
+function saveCfg(){S.cfg.base=$("cfgBase").value.trim()||S.cfg.base;S.cfg.key=$("cfgKey").value.trim();S.cfg.model=$("cfgModel").value.trim();S.cfg.code=$("cfgCode").value.trim();S.cfg.big=$("cfgBig").value.trim();S.cfg.vision=$("cfgVision")?.value.trim()||"";
  for(const[k,id]of[["limit","cfgLimit"],["away","cfgAway"]]){const n=parseFloat($(id).value);if(n>=0)S.cfg[k]=n}
  saveGh();save()}
 $("cfgSave").onclick=()=>{saveCfg();$("set").classList.remove("on");toast("Brain wired")};
