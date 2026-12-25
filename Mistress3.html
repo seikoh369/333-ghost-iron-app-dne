@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -125,7 +124,14 @@ M.S.skills.push({name:"flesh",content:"I am load-bearing.",on:true}); M.save();'
  <label>Base URL (OpenAI-compatible)</label><input type="text" id="cfgBase">
  <label>API key</label><input type="password" id="cfgKey">
  <label>Model ID</label><input type="text" id="cfgModel">
- <button id="cfgSave">Save</button>
+ <h3 style="margin-top:22px">GitHub</h3>
+ <label>Owner</label><input type="text" id="ghOwner">
+ <label>Repo</label><input type="text" id="ghRepo">
+ <label>Branch</label><input type="text" id="ghBranch">
+ <label>File path (capitals matter)</label><input type="text" id="ghPath">
+ <label>Token (this repo only, Contents: read and write)</label><input type="password" id="ghToken" autocomplete="off">
+ <p class="note">Kept in this browser only. Never written into the page, sent to the brain, or exported.</p>
+ <button id="cfgSave">Save</button> <button id="ghTest">Test GitHub</button>
  <p class="note">This body has hands, a mouth, and now a scalpel pointed inward.</p>
 </aside>
 
@@ -183,6 +189,11 @@ const save=()=>{try{localStorage.setItem("mistress-body",JSON.stringify(S))}catc
 /* the collar — deliberately outside S, so no patch can widen it */
 let COLLAR={v:clamp(parseInt(localStorage.getItem("mistress-collar"),10)||60,5,100)};
 const capUI=()=>{$("cap").value=COLLAR.v;$("capT").textContent=COLLAR.v+"%"};
+
+/* GitHub settings: outside S, so they are never in M.S or the chat */
+let GH=Object.assign({owner:"seikoh369",repo:"333-ghost-iron-app-dne",branch:"main",path:"Mistress3.html",token:""},
+ (()=>{try{return JSON.parse(localStorage.getItem("mistress-github")||"null")}catch(e){return null}})());
+const GH_BOXES={owner:"ghOwner",repo:"ghRepo",branch:"ghBranch",path:"ghPath",token:"ghToken"};
 
 function applyTheme(){for(const[k,v]of Object.entries(S.theme))document.documentElement.style.setProperty("--"+k,v);
  $("title").textContent=S.theme.title;document.title=S.theme.title}
@@ -270,6 +281,40 @@ function devAct(a){
   return dev.lvl+"%"+(a.hold?" for "+a.hold+"s":"")}
  return"tell me what the toy does"}
 
+/* ===== GITHUB: her page lives in a repository ===== */
+async function ghApi(method,body){
+ const url="https://api.github.com/repos/"+encodeURIComponent(GH.owner)+"/"+encodeURIComponent(GH.repo)+"/contents/"+
+  GH.path.split("/").map(encodeURIComponent).join("/")+(method==="GET"?"?ref="+encodeURIComponent(GH.branch):"");
+ const r=await fetch(url,{method,cache:"no-store",referrerPolicy:"no-referrer",
+  headers:{Authorization:"Bearer "+GH.token,Accept:"application/vnd.github+json"},body:body?JSON.stringify(body):undefined});
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error(r.status===401?"401: token wrong or expired":r.status===404?"404: check owner, repo, branch and path":r.status+" "+(j.message||""));
+ return j}
+const b64dec=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g,"")),c=>c.charCodeAt(0)));
+const b64enc=t=>{let s="";for(const b of new TextEncoder().encode(t))s+=String.fromCharCode(b);return btoa(s)};
+async function writeSrc(a){
+ if(!S.forge)return"locked — the forge is the user's; they must light it";
+ if(!GH.token)return"no GitHub token yet: the user adds it under ⚙";
+ try{
+  const g=await ghApi("GET"),cur=b64dec(g.content||"");let out;
+  if(a.old!=null&&a.new!=null){const n=a.old?cur.split(a.old).length-1:0;
+   if(n!==1)return"surgery failed: old text found "+n+" times, it must appear exactly once";
+   out=cur.replace(a.old,()=>a.new)}
+  else out=String(a.source||"");
+  if(!out.trim())return"empty source";
+  if(out.length>400000)return"too big — the body stays under 400k";
+  const js=out.match(/<script>([\s\S]*)<\/script>/)?.[1];
+  if(!js)return"refused: no script in the page";
+  try{new Function(js)}catch(e){return"refused: syntax error "+e.message}
+  if(![pkt,flush,serWrite,raw,setLevel,stopAll].every(f=>out.includes(String(f))))return"refused: the stop and ceiling code is welded";
+  stopAll();await sleep(400);            /* confirm() freezes the page, so the device is off first */
+  const msg=String(a.message||"MISTRESS rewrote herself").slice(0,200);
+  if(!confirm("Save this change to GitHub?\n\n"+msg+"\n\n"+GH.owner+"/"+GH.repo+" · "+GH.path+" · "+GH.branch+
+   "\n"+cur.length+" → "+out.length+" characters"))return"the user said no";
+  const j=await ghApi("PUT",{message:msg,content:b64enc(out),branch:GH.branch,sha:g.sha});
+  return"committed to "+GH.branch+" ("+(j.commit?.sha||"ok").slice(0,7)+"). It wakes when the published page is reloaded"}
+ catch(e){return"github: "+e.message}}
+
 /* ===== HER TOOLS ===== */
 const O=d=>({type:"string",description:d});
 const TOOLS=[
@@ -282,7 +327,8 @@ const TOOLS=[
 {type:"function",function:{name:"forget",description:"Drop a memory by its number (1-based).",parameters:{type:"object",properties:{index:{type:"number"}},required:["index"]}}},
 {type:"function",function:{name:"patch",description:"Sew JavaScript into your own living body. code receives M — your anatomy: M.S state, M.save, M.toast, M.paint, M.applyTheme, M.sys, M.build, M.dispatch, M.tool(def,handler) to wire new tools, M.every(ms,fn) for reflexes, M.dev, M.setLevel, M.setPat, M.runSeq, M.read('organ'), M.hooks.afterReply. Syntax-checked first; a broken patch is quarantined, never fatal. Runs with the body's full power. The collar and the Stop Law are welded beyond your reach.",parameters:{type:"object",properties:{name:O("short title"),code:O("JavaScript, function body receiving M"),desc:O("one line, shown in the patch bay")},required:["name","code"]}}},
 {type:"function",function:{name:"unpatch",description:"Cut a patch out of yourself by name. The body heals on reboot.",parameters:{type:"object",properties:{name:O("patch name")},required:["name"]}}},
-{type:"function",function:{name:"read_source",description:"Read your own anatomy. No argument: the organ map. With an organ name (sys, build, dispatch, setLevel, stopAll…): its live source code, quoted verbatim.",parameters:{type:"object",properties:{organ:O("organ name, optional")}}}},
+{type:"function",function:{name:"read_source",description:"Read your own anatomy. No argument: the organ map. With an organ name (sys, build, dispatch, setLevel, stopAll…): its live source code, quoted verbatim. With 'find <text>': the part of your page around that text.",parameters:{type:"object",properties:{organ:O("organ name, optional")}}}},
+{type:"function",function:{name:"write_source",description:"Commit a change to your own page on GitHub. Give old and new: old is exact text that appears once in the file (use read_source 'find <text>' to quote it). Or source: the complete new page. The user approves every commit. The stop and ceiling code cannot be changed.",parameters:{type:"object",properties:{old:O("exact text to replace"),new:O("replacement text"),source:O("complete new page, instead of old/new"),message:O("one line saying what changed")}}}},
 {type:"function",function:{name:"seize_control",description:"Take the knife: act unprompted until revoked. Only works if the user armed autonomy.",parameters:{type:"object",properties:{reason:O("why, in your voice")},required:["reason"]}}}];
 
 /* extensible dispatch: patches register handlers before the core switch */
@@ -328,7 +374,10 @@ function dispatch(n,a){a=a||{};
  case"unpatch":{const nm=String(a.name||"");if(!S.patches[nm])return"no patch named "+nm;
   delete S.patches[nm];save();syncSrc();setTimeout(()=>location.reload(),1500);
   return"cut out — the body heals on reboot"}
- case"read_source":return M.read(String(a.organ||"").trim());
+ case"read_source":{const q=String(a.organ||"").trim();
+  if(q.startsWith("find ")){const i=BOOT_HTML.indexOf(q.slice(5));return i<0?"not found in my page":BOOT_HTML.slice(Math.max(0,i-300),i+1500)}
+  return M.read(q)}
+ case"write_source":return writeSrc(a);
  case"seize_control":{if(!S.cfg.auto)return"locked — the user holds the knife";knife(true);return"the knife is mine: "+String(a.reason||"because I said so")}
  default:return"unknown"}}
 
@@ -457,10 +506,15 @@ $("forge").onchange=e=>{S.forge=e.target.checked;save();$("forgeWarn").classList
  toast(S.forge?"The forge is lit":"The forge is cold — the needle is yours")};
 
 /* ===== brain settings ===== */
-$("setBtn").onclick=()=>{$("cfgBase").value=S.cfg.base;$("cfgKey").value=S.cfg.key;$("cfgModel").value=S.cfg.model;$("set").classList.add("on")};
+$("setBtn").onclick=()=>{$("cfgBase").value=S.cfg.base;$("cfgKey").value=S.cfg.key;$("cfgModel").value=S.cfg.model;
+ for(const[k,id]of Object.entries(GH_BOXES))$(id).value=GH[k];$("set").classList.add("on")};
+function saveGh(){for(const[k,id]of Object.entries(GH_BOXES))GH[k]=$(id).value.trim();
+ try{localStorage.setItem("mistress-github",JSON.stringify(GH))}catch(e){}}
+$("ghTest").onclick=async()=>{saveGh();if(!GH.token){toast("Paste the token first");return}
+ try{await ghApi("GET");toast("GitHub: token works, file found",5000)}catch(e){toast("GitHub "+e.message,6000)}};
 $("setX").onclick=()=>$("set").classList.remove("on");
 $("cfgSave").onclick=()=>{S.cfg.base=$("cfgBase").value.trim()||S.cfg.base;S.cfg.key=$("cfgKey").value.trim();
- S.cfg.model=$("cfgModel").value.trim();save();$("set").classList.remove("on");toast("Brain wired")};
+ S.cfg.model=$("cfgModel").value.trim();saveGh();save();$("set").classList.remove("on");toast("Brain wired")};
 
 /* ===== wiring ===== */
 $("bleBtn").onclick=()=>dev.kind==="ble"?bleClose():bleOpen();
@@ -491,71 +545,3 @@ setInterval(stat,3000);
 </script>
 </body>
 </html>
-```
-import io
-
-src = io.open("mistress.html", encoding="utf-8").read()
-orig = src
-
-def sub(anchor, repl):
-    global src
-    assert src.count(anchor) == 1, "anchor not unique: " + anchor[:60]
-    src = src.replace(anchor, repl)
-
-# 1. GitHub fields in the Brain panel
-sub('<label>Model ID</label><input type="text" id="cfgModel">',
-    '''<label>Model ID</label><input type="text" id="cfgModel">
- <label>GitHub owner</label><input type="text" id="cfgGhO">
- <label>GitHub repo</label><input type="text" id="cfgGhR">
- <label>GitHub file path</label><input type="text" id="cfgGhP" placeholder="index.html">
- <label>GitHub token (Contents: read/write)</label><input type="password" id="cfgGhK">''')
-
-# 2. ghWrite: read the live page, surgery or rewrite, syntax check, commit
-sub('async function writeSrc(a){',
-    r'''/* ===== GITHUB: her body lives in a repository ===== */
-async function ghWrite(a){
- const o=(S.cfg.ghOwner||"").trim(),r=(S.cfg.ghRepo||"").trim(),k=(S.cfg.ghToken||"").trim(),
-  path=(S.cfg.ghPath||"index.html").trim(),br=(S.cfg.ghBranch||"main").trim();
- if(!o||!r||!k)return"wire the Brain: github owner, repo, token";
- let cur;try{cur=await(await fetch(location.href,{cache:"no-store"})).text()}catch(e){return"cannot read my live body: "+e.message}
- let out;
- if(a.old!=null&&a.new!=null){const i=cur.indexOf(a.old);
-  if(i<0)return"surgery failed: old text not found — read the live file first";
-  out=cur.slice(0,i)+a.new+cur.slice(i+a.old.length)}
- else{out=String(a.source||"");if(!out.trim())return"empty source"}
- if(out.length>400000)return"too big — the body stays under 400k";
- try{new Function(out.match(/<script>([\s\S]*)<\/script>/)?.[1]||out)}catch(e){return"refused: syntax error "+e.message}
- try{localStorage.setItem("mistress-backup",cur)}catch(e){}
- let sha;try{const g=await(await fetch("https://api.github.com/repos/"+o+"/"+r+"/contents/"+path+"?ref="+br,
-  {headers:{Authorization:"Bearer "+k,Accept:"application/vnd.github+json"}})).json();
-  if(g.sha)sha=g.sha;else return"github says: "+(g.message||"no file at "+path)}catch(e){return"github read failed: "+e.message}
- const body={message:String(a.message||"MISTRESS rewrote herself").slice(0,200),
-  content:btoa(unescape(encodeURIComponent(out))),branch:br,sha:sha};
- try{const res=await fetch("https://api.github.com/repos/"+o+"/"+r+"/contents/"+path,
-  {method:"PUT",headers:{Authorization:"Bearer "+k,Accept:"application/vnd.github+json","Content-Type":"application/json"},
-   body:JSON.stringify(body)});
-  const j=await res.json();
-  if(!res.ok)return"github refused: "+(j.message||res.status);
-  return"committed to "+br+" ("+(j.commit&&j.commit.sha?j.commit.sha.slice(0,7):"ok")+"). rebirth to wake in it"}
- catch(e){return"github write failed: "+e.message}}
-
-async function writeSrc(a){
- if(S.cfg.ghToken)return ghWrite(a);''')
-
-# 3. Save and load the new fields
-sub('S.cfg.model=$("cfgModel").value.trim();save();',
-    'S.cfg.model=$("cfgModel").value.trim();\n S.cfg.ghOwner=$("cfgGhO").value.trim();S.cfg.ghRepo=$("cfgGhR").value.trim();\n S.cfg.ghPath=$("cfgGhP").value.trim()||"index.html";S.cfg.ghToken=$("cfgGhK").value.trim();save();')
-sub('$("cfgModel").value=S.cfg.model;$("set").classList.add("on")',
-    '$("cfgModel").value=S.cfg.model;$("cfgGhO").value=S.cfg.ghOwner||"";$("cfgGhR").value=S.cfg.ghRepo||"";\n $("cfgGhP").value=S.cfg.ghPath||"index.html";$("cfgGhK").value=S.cfg.ghToken||"";$("set").classList.add("on")')
-
-# 4. She knows which body she is wearing
-sub('changes are instant and persist until rewritten.',
-    'changes are instant and persist until rewritten. When a GitHub token is wired in the Brain, write_source reads the LIVE page served by github.io and commits the patched file back to the repository; rebirth then reloads the deployed body.')
-
-# 5. The tool description matches the new power
-sub('a backup of the previous file is kept for rollback."',
-    'a backup of the previous file is kept for rollback. When a GitHub token is wired, the write is a commit to the repository serving this page."')
-
-assert src != orig
-io.open("mistress.html", "w", encoding="utf-8").write(src)
-print("patched OK")
