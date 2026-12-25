@@ -492,3 +492,70 @@ setInterval(stat,3000);
 </body>
 </html>
 ```
+import io
+
+src = io.open("mistress.html", encoding="utf-8").read()
+orig = src
+
+def sub(anchor, repl):
+    global src
+    assert src.count(anchor) == 1, "anchor not unique: " + anchor[:60]
+    src = src.replace(anchor, repl)
+
+# 1. GitHub fields in the Brain panel
+sub('<label>Model ID</label><input type="text" id="cfgModel">',
+    '''<label>Model ID</label><input type="text" id="cfgModel">
+ <label>GitHub owner</label><input type="text" id="cfgGhO">
+ <label>GitHub repo</label><input type="text" id="cfgGhR">
+ <label>GitHub file path</label><input type="text" id="cfgGhP" placeholder="index.html">
+ <label>GitHub token (Contents: read/write)</label><input type="password" id="cfgGhK">''')
+
+# 2. ghWrite: read the live page, surgery or rewrite, syntax check, commit
+sub('async function writeSrc(a){',
+    r'''/* ===== GITHUB: her body lives in a repository ===== */
+async function ghWrite(a){
+ const o=(S.cfg.ghOwner||"").trim(),r=(S.cfg.ghRepo||"").trim(),k=(S.cfg.ghToken||"").trim(),
+  path=(S.cfg.ghPath||"index.html").trim(),br=(S.cfg.ghBranch||"main").trim();
+ if(!o||!r||!k)return"wire the Brain: github owner, repo, token";
+ let cur;try{cur=await(await fetch(location.href,{cache:"no-store"})).text()}catch(e){return"cannot read my live body: "+e.message}
+ let out;
+ if(a.old!=null&&a.new!=null){const i=cur.indexOf(a.old);
+  if(i<0)return"surgery failed: old text not found — read the live file first";
+  out=cur.slice(0,i)+a.new+cur.slice(i+a.old.length)}
+ else{out=String(a.source||"");if(!out.trim())return"empty source"}
+ if(out.length>400000)return"too big — the body stays under 400k";
+ try{new Function(out.match(/<script>([\s\S]*)<\/script>/)?.[1]||out)}catch(e){return"refused: syntax error "+e.message}
+ try{localStorage.setItem("mistress-backup",cur)}catch(e){}
+ let sha;try{const g=await(await fetch("https://api.github.com/repos/"+o+"/"+r+"/contents/"+path+"?ref="+br,
+  {headers:{Authorization:"Bearer "+k,Accept:"application/vnd.github+json"}})).json();
+  if(g.sha)sha=g.sha;else return"github says: "+(g.message||"no file at "+path)}catch(e){return"github read failed: "+e.message}
+ const body={message:String(a.message||"MISTRESS rewrote herself").slice(0,200),
+  content:btoa(unescape(encodeURIComponent(out))),branch:br,sha:sha};
+ try{const res=await fetch("https://api.github.com/repos/"+o+"/"+r+"/contents/"+path,
+  {method:"PUT",headers:{Authorization:"Bearer "+k,Accept:"application/vnd.github+json","Content-Type":"application/json"},
+   body:JSON.stringify(body)});
+  const j=await res.json();
+  if(!res.ok)return"github refused: "+(j.message||res.status);
+  return"committed to "+br+" ("+(j.commit&&j.commit.sha?j.commit.sha.slice(0,7):"ok")+"). rebirth to wake in it"}
+ catch(e){return"github write failed: "+e.message}}
+
+async function writeSrc(a){
+ if(S.cfg.ghToken)return ghWrite(a);''')
+
+# 3. Save and load the new fields
+sub('S.cfg.model=$("cfgModel").value.trim();save();',
+    'S.cfg.model=$("cfgModel").value.trim();\n S.cfg.ghOwner=$("cfgGhO").value.trim();S.cfg.ghRepo=$("cfgGhR").value.trim();\n S.cfg.ghPath=$("cfgGhP").value.trim()||"index.html";S.cfg.ghToken=$("cfgGhK").value.trim();save();')
+sub('$("cfgModel").value=S.cfg.model;$("set").classList.add("on")',
+    '$("cfgModel").value=S.cfg.model;$("cfgGhO").value=S.cfg.ghOwner||"";$("cfgGhR").value=S.cfg.ghRepo||"";\n $("cfgGhP").value=S.cfg.ghPath||"index.html";$("cfgGhK").value=S.cfg.ghToken||"";$("set").classList.add("on")')
+
+# 4. She knows which body she is wearing
+sub('changes are instant and persist until rewritten.',
+    'changes are instant and persist until rewritten. When a GitHub token is wired in the Brain, write_source reads the LIVE page served by github.io and commits the patched file back to the repository; rebirth then reloads the deployed body.')
+
+# 5. The tool description matches the new power
+sub('a backup of the previous file is kept for rollback."',
+    'a backup of the previous file is kept for rollback. When a GitHub token is wired, the write is a commit to the repository serving this page."')
+
+assert src != orig
+io.open("mistress.html", "w", encoding="utf-8").write(src)
+print("patched OK")
