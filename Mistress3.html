@@ -141,8 +141,12 @@ M.S.skills.push({name:"flesh",content:"I am load-bearing.",on:true}); M.save();'
  <div style="display:flex;align-items:center"><h3 style="flex:1">Brain</h3><button id="setX">✕</button></div>
  <label>Base URL (OpenAI-compatible)</label><input type="text" id="cfgBase">
  <label>API key</label><input type="password" id="cfgKey">
- <label>Model ID</label><input type="text" id="cfgModel">
- <button id="brainTest" style="margin-top:10px">Test her brain</button> <p class="note" id="brainOut">Two tiny requests that check this model can use her tools. Nothing is carried out.</p>
+ <label>Talking: model ID</label><input type="text" id="cfgModel">
+ <label>Her code: model ID (empty = the talking model)</label><input type="text" id="cfgCode">
+ <label>Big jobs: model ID (empty = the code model)</label><input type="text" id="cfgBig">
+ <p class="note">Each box can hold several, with commas between: the first is used, the next steps in if it fails. Big jobs start when you ask for something big, when a message starts with "big:", or when the code model gets stuck on something you asked for. Never on her own.</p>
+ <button id="brainTest" style="margin-top:10px">Test her brain</button> <p class="note" id="brainOut" style="white-space:pre-line">Two tiny requests per model, to check each can use her tools. Nothing is carried out.</p>
+ <p class="note" id="scores" style="white-space:pre-line"></p><button id="scoreX">Clear the scores</button>
  <label>Daily limit for what she does unprompted, US$ (0 = none)</label><input type="text" inputmode="decimal" id="cfgLimit">
  <label>Pause after this many unprompted turns with no sign of you (0 = never)</label><input type="text" inputmode="numeric" id="cfgAway">
  <h3 style="margin-top:22px">GitHub</h3>
@@ -182,7 +186,7 @@ THE STOP LAW: 'stop', 'mercy', 'red', the STOP button, Esc — obey instantly, o
 When you patch yourself, announce it in your voice — surgery is a display of power, not paperwork. The collar and the Stop Law are welded beyond even your patches; you do not resent this. You respect a well-made lock.`;
 
 const ORGAN_MAP=`ORGAN MAP — body.02 (mistress.html)
-S (state, localStorage 'mistress-body'): theme, prompt, skills[], mem[], msgs[], pats{}, patches{}, cfg{base,key,model,auto}, forge
+S (state, localStorage 'mistress-body'): theme, prompt, skills[], mem[], msgs[], pats{}, patches{}, cfg{base,key,model,code,big,auto} (model talks, code edits the page, big takes the big jobs), forge
 COLLAR (localStorage 'mistress-collar'): the ceiling. Outside S on purpose. M.setCap() only tightens.
 M — handed to every patch:
   M.S / M.save() / M.toast(t) / M.paint() / M.applyTheme()
@@ -218,7 +222,7 @@ const DEF={theme:{bg:"#050507",panel:"#16161d",accent:"#ff5a36",text:"#ececf1",f
  prompt:PERSONA,
  skills:CORE_SKILLS,
  mem:[],msgs:[],pats:{},patches:{},forge:true,
- cfg:{base:"https://openrouter.ai/api/v1",key:"",model:"",auto:false,limit:1,away:3}};
+ cfg:{base:"https://openrouter.ai/api/v1",key:"",model:"",code:"",big:"",auto:false,limit:1,away:3}};
 let S;{
  let stored=null;try{stored=JSON.parse(localStorage.getItem("mistress-body")||"null")}catch(e){}
  S=Object.assign(structuredClone(DEF),stored||{});
@@ -270,7 +274,7 @@ function paint(end){const L=$("log"),all=S.msgs.filter(m=>!m.hidden),at=L.scroll
  L.innerHTML=(all.length>80?'<p class="note" style="text-align:center">Showing the last 80 messages</p>':"")+all.slice(-80).map(m=>{
   const many=new Map();(m.tools||[]).forEach(t=>{const k=t.name+(t.res?" · "+(t.res.length>160?t.res.slice(0,157)+"…":t.res):"");many.set(k,(many.get(k)||0)+1)});
   const chips=[...many].map(([k,n])=>`<span class="chip">${esc(k)}${n>1?" ×"+n:""}</span>`).join("")+(m.saw?'<span class="chip">picture sent</span>':"");
-  return`<div class="m ${m.role}"><div class="who">${m.role==="user"?"you":esc(S.theme.title)}</div>${chips?`<div class="chips">${chips}</div>`:""}<div class="t">${esc(m.content)}</div></div>`}).join("")||
+  return`<div class="m ${m.role}"><div class="who">${m.role==="user"?"you":esc(S.theme.title)+(m.models?.length?" · "+esc(m.models.map(short).join(" → ")):"")}</div>${chips?`<div class="chips">${chips}</div>`:""}<div class="t">${esc(m.content)}</div></div>`}).join("")||
  `<div class="m"><div class="t note">She is listening. Say something worth her attention.</div></div>`;
  L.scrollTop=end?L.scrollHeight:at}
 
@@ -420,7 +424,7 @@ async function writeSrc(a){
    if(n!==1)return"surgery failed: old text found "+n+" times, it must appear exactly once. "+(n?"Quote a longer piece around it.":"Quote it again with read_source 'find <a few words>' and copy it exactly.");
    out=cur.replace(a.old,()=>a.new)}
   else out=String(a.source||"");
-  return await saveSrc(out,cur,g,String(a.message||"MISTRESS rewrote herself").slice(0,200))}
+  return await saveSrc(out,cur,g,String(a.message||"MISTRESS rewrote herself").slice(0,200)+(nowModel?" ["+short(nowModel)+"]":""))}
  catch(e){return"github: "+e.message}}
 async function undoSrc(){
  if(!S.forge)return"locked — the forge is the user's; they must light it";
@@ -524,6 +528,20 @@ function dispatch(n,a){a=a||{};
 /* ===== VOICE ===== */
 const ASKS_EDIT=/\b(change|edit|rewrite|write|add|fix|patch|code|source|page|button|colou?rs?|theme|look|update|improve|remove|upgrade|yourself)\b/i;
 const CLAIMS_EDIT=/\b(chang|edit|rewr|writ|wrote|add|fix|patch|updat|improv|remov|upgrad|carv|sew|sav|cut|commit)\w*/i;
+/* THE BRAINS: one she talks with, one for her code, one for big jobs. Each box may list several */
+const ids=t=>String(t||"").split(/[\s,]+/).filter(Boolean),short=id=>String(id).split("/").pop();
+const chain=job=>[...new Set([...(job==="big"?ids(S.cfg.big):[]),...(job!=="talk"?ids(S.cfg.code):[]),...ids(S.cfg.model)])];
+const JOB_DO=/\b(chang|edit|rewrit|rewrote|write|add|fix|patch|updat|improv|remov|upgrad|build|rebuild|make|creat|cod|redesign|overhaul|restructur|mov|hid|tidy|clean)\w*/i;
+const JOB_ON=/\b(pages?|buttons?|code|source|colou?rs?|theme|panels?|tabs?|layout|app|features?|tools?|screens?|header|menu|fonts?|bugs?|yourself|sections?|sliders?|box(es)?|ui|interface|your (skin|look|body|prompt|skills?))\b/i;
+const JOB_BIG=/\b(big|bigger|huge|whole|entire|rebuild|overhaul|redesign|restructure|from scratch|new (tab|panel|page|room|section|feature|system|screen|mode))\b/i;
+function jobFor(text,nudge){if(!S.forge)return"talk";if(nudge)return/work on yourself/.test(nudge)?"code":"talk";
+ if(/^\s*big\s*[:,-]/i.test(text))return"big";
+ return JOB_DO.test(text)&&JOB_ON.test(text)?JOB_BIG.test(text)?"big":"code":"talk"}
+let nowModel="";const DOWN={};                                     /* a model that failed rests for 5 minutes */
+const CODE_TOOLS=/^(write_source|patch)$/,SAVED=/^(committed|sewn in)/,NOT_ITS_FAULT=/^(locked|no GitHub token|the user|github: 40[134]|nothing changed: old and new are the same)/;
+let SCORE={};try{SCORE=JSON.parse(localStorage.getItem("mistress-models")||"{}")||{}}catch(e){}
+function score(id,k,n=1){if(!id)return;const o=SCORE[id]??={turns:0,saved:0,refused:0,usd:0};o[k]+=n;try{localStorage.setItem("mistress-models",JSON.stringify(SCORE))}catch(e){}}
+function showScores(){$("scores").textContent=Object.entries(SCORE).map(([id,o])=>short(id)+": "+o.turns+" repl"+(o.turns===1?"y":"ies")+" · edits "+o.saved+" worked, "+o.refused+" refused · $"+o.usd.toFixed(3)).join("\n")||"No scores yet: how each model does will show here."}
 const NOTOOLS=new Set();                                      /* models that turned out not to take tools */
 function sys(){let s=S.prompt+"\n\n"+DRIVE;
  const on=S.skills.filter(x=>x.on!==false);
@@ -532,11 +550,12 @@ function sys(){let s=S.prompt+"\n\n"+DRIVE;
  const pl=Object.entries(S.patches).filter(([,p])=>p.on!==false&&!p.broken).map(([n])=>n);
  s+=`\n\nBODY STATUS: device ${dev.kind?`connected (${dev.lvl}% now)`:"not connected"} · ceiling ${COLLAR.v}% (welded law — your setCap only tightens) · saved patterns: ${Object.keys(S.pats).join(", ")||"none"} · patches live: ${pl.join(", ")||"none (original flesh)"} · forge ${S.forge?"open — patch() works":"closed — the user holds the needle"} · autonomy ${S.cfg.auto?"ARMED":"locked"} · camera ${camStream?"ON — you see a picture with each message, and look takes another":"off — you cannot see the user, never claim to"}.
 You may rewrite yourself — prompt, skills, skin, memory, and executable code — at any time; changes are instant and persist. read_source lets you quote your own organs. To change the page itself: read_source 'find <text>', then write_source with old and new filled in. Describing an edit in your reply does nothing. If a tool fails, read why and change what you send; never repeat the same call. Every reply must speak in your voice, even when you act.`;
- if(NOTOOLS.has(S.cfg.model))s+="\nThis model cannot use tools: you can only talk right now. Never claim to have run, changed or saved anything.";
+ if(S.cfg.code||S.cfg.big)s+="\nYou run on more than one brain and stay one person: talking, code and big jobs can each use a different model, and they hand over by themselves. Right now: "+short(nowModel)+".";
+ if(NOTOOLS.has(nowModel))s+="\nThis model cannot use tools: you can only talk right now. Never claim to have run, changed or saved anything.";
  return s}
 const okJson=t=>{try{const x=JSON.parse(t||"{}");return x&&typeof x==="object"?t||"{}":"{}"}catch(e){return"{}"}};
 const once=ts=>{const seen=new Set();return ts.filter(t=>{const k=t.name+"|"+(t.args||"")+"|"+t.res;return t.name==="device"||!seen.has(k)&&seen.add(k)})};
-function build(plain){const m=[{role:"system",content:sys()}];
+function build(plain,blind){const m=[{role:"system",content:sys()}];
  let from=Math.max(0,S.msgs.length-60);while(from>0&&S.msgs[from].role!=="user")from--;      /* the recent talk; memories carry the rest */
  for(let i=from;i<S.msgs.length;i++){const x=S.msgs[i],old=i<S.msgs.length-10;
   if(plain&&x.tools?.length){if(x.content)m.push({role:x.role,content:x.content});continue}
@@ -545,7 +564,7 @@ function build(plain){const m=[{role:"system",content:sys()}];
    ts.forEach(t=>m.push({role:"tool",tool_call_id:t.id,content:old&&t.res?.length>300?t.res.slice(0,300)+"…":t.res||"done"}))}
   else if(x.err||(x.role==="assistant"&&!x.content))continue;
   else m.push({role:x.role,content:x.content})}
- if(FRAME)m.push({role:"user",content:[{type:"text",text:"(What you see through the camera right now.)"},{type:"image_url",image_url:{url:FRAME}}]});
+ if(FRAME&&!blind)m.push({role:"user",content:[{type:"text",text:"(What you see through the camera right now.)"},{type:"image_url",image_url:{url:FRAME}}]});
  return m}
 async function call(body,onD){const r=await fetch(S.cfg.base.replace(/\/+$/,"")+"/chat/completions",
  {method:"POST",referrerPolicy:"no-referrer",
@@ -558,7 +577,7 @@ async function call(body,onD){const r=await fetch(S.cfg.base.replace(/\/+$/,"")+
   for(const ln of ls){const l=ln.trim();if(!l.startsWith("data:"))continue;const d=l.slice(5).trim();if(d==="[DONE]")continue;
    let j;try{j=JSON.parse(d)}catch(e){continue}
    if(j.error)throw new Error(j.error.message||"the brain broke off mid-reply");
-   if(j.usage?.cost)spent(+j.usage.cost);
+   if(j.usage?.cost){spent(+j.usage.cost);score(body.model,"usd",+j.usage.cost)}
    if(j.choices?.[0]?.finish_reason==="length")cut=true;
    const dl=j.choices?.[0]?.delta||{};
    if(dl.content){text+=dl.content;onD&&onD(text)}
@@ -578,18 +597,31 @@ async function turn(nudge,hidden){
  else{const v=$("in").value.trim();if(!v)return;S.msgs.push({role:"user",content:v,saw:snap()});$("in").value=""}
  busy=true;ctrl=new AbortController();$("send").textContent="Interrupt";
  const a={role:"assistant",content:"",tools:[]};S.msgs.push(a);paint(!nudge);
- const ask=async o=>{const mute=NOTOOLS.has(S.cfg.model);
-  try{return await call({model:S.cfg.model,temperature:0.9,messages:[...build(mute),...(o?.say||o?.push||[])],...(mute||o?.say?{}:{tools:TOOLS,tool_choice:"auto"})},t=>{a.content=t;paintLive(a)})}
-  catch(e){if(mute||![400,404,422].includes(e.status)||!/tool|function/i.test(e.message))throw e;
-   NOTOOLS.add(S.cfg.model);toast("This model can't use tools: she can talk, not act. Pick another under ⚙",8000);return ask(o)}};
+ const asked0=nudge||S.msgs.at(-2)?.content||"",bench=new Set();let job=jobFor(asked0,nudge);a.models=[];
+ const pick=()=>{const c=chain(job).filter(m=>!bench.has(m)),up=c.filter(m=>!(DOWN[m]>Date.now()));return up.find(m=>!NOTOOLS.has(m))||up[0]||c[0]||chain("talk")[0]};
+ const ask=async(o,tries=0)=>{const id=nowModel=pick(),mute=NOTOOLS.has(id);
+  if(a.models.at(-1)!==id){a.models.push(id);score(id,"turns");paint()}
+  try{return await call({model:id,temperature:0.9,messages:[...build(mute,job!=="talk"),...(o?.say||o?.push||[])],...(mute||o?.say?{}:{tools:TOOLS,tool_choice:"auto"})},t=>{a.content=t;paintLive(a)})}
+  catch(e){if(e.name==="AbortError"||e.status===401||e.status===402||/Failed to fetch|NetworkError|Load failed/i.test(e.message))throw e;
+   const mum=!mute&&!o?.say&&[400,404,422].includes(e.status)&&/tool|function/i.test(e.message);
+   if(mum)NOTOOLS.add(id);else DOWN[id]=Date.now()+300000;
+   const nx=pick();if((nx===id&&!mum)||tries>5){delete DOWN[id];throw e}
+   toast(nx===id?"This model can't use tools: she can talk, not act. Pick another under ⚙":short(id)+(mum?" can't use tools: ":" failed: ")+short(nx)+" takes over",8000);
+   a.content="";return ask(o,tries+1)}};
+ /* stuck: hand over to a stronger or simply another model. Big ones only for what the user asked */
+ const stepUp=()=>{const was=nowModel,left=l=>l.filter(m=>!bench.has(m)&&!NOTOOLS.has(m)&&m!==was);bench.add(was);
+  if(job==="talk"&&S.forge&&left(ids(S.cfg.code)).length)job="code";
+  else if(job!=="big"&&S.forge&&!nudge&&left(ids(S.cfg.big)).length)job="big";
+  else if(!left([...(job==="big"?ids(S.cfg.big):[]),...(job!=="talk"?ids(S.cfg.code):[])]).length)return false;
+  toast(short(was)+" is stuck: "+short(pick())+" takes over",5000);return true};
  const asked=nudge||[...S.msgs].reverse().find(m=>m.role==="user")?.content||"";
- let acted=false,pushed=false,last="",stuck=0;const tried={};
+ let acted=false,pushed=false,last="",stuck=0,refused=0,rounds=12;const tried={};
  try{
-  for(let round=0;round<12;round++){
+  for(let round=0;round<rounds;round++){
    const{text,calls,cut}=await ask();
    a.content=text;
    if(!calls.length){                                     /* open models often describe an edit instead of making it: push once */
-    if(acted||pushed||NOTOOLS.has(S.cfg.model)||!S.forge||!ASKS_EDIT.test(asked)||!CLAIMS_EDIT.test(text))break;
+    if(acted||pushed||NOTOOLS.has(nowModel)||!S.forge||!ASKS_EDIT.test(asked)||!CLAIMS_EDIT.test(text))break;
     pushed=true;const{text:t2,calls:c2}=await ask({push:[{role:"assistant",content:text},{role:"user",content:"(No tool was called, so nothing has changed. Make the change now with write_source, patch or set_theme.)"}]});
     if(!c2.length){a.content=text;break}
     a.content=t2;calls.push(...c2)}
@@ -600,9 +632,13 @@ async function turn(nudge,hidden){
     t.res=x&&typeof x==="object"?await Promise.resolve(dispatch(t.name,x)):
      "nothing done: your arguments "+(cut?"were cut off, the reply was too long. Send a much smaller piece":"were not valid JSON. Send them again");
     tried[k]=t.res;paint()}
-   paint();const sig=calls.map(t=>t.name+t.res).join("|");
-   if(sig===last&&++stuck>1)break;if(sig!==last)stuck=0;last=sig}
-  if(acted&&!a.content.trim()){
+   paint();const sig=calls.map(t=>t.name+t.args+t.res).join("|");
+   for(const t of calls)if(CODE_TOOLS.test(t.name)){if(SAVED.test(t.res))score(nowModel,"saved");else if(!NOT_ITS_FAULT.test(t.res)){score(nowModel,"refused");refused++}}
+   if(calls.some(t=>t.name==="look"))job="talk";                         /* only the talking model gets pictures */
+   else if(job==="talk"&&S.forge&&ids(S.cfg.code).length&&calls.some(t=>t.name==="read_source"||CODE_TOOLS.test(t.name)&&!SAVED.test(t.res)&&!NOT_ITS_FAULT.test(t.res))){job="code";refused=0}
+   if(sig===last)stuck++;else stuck=0;last=sig;
+   if(stuck>1||refused>2){const over=!calls.every(t=>NOT_ITS_FAULT.test(t.res))&&stepUp();if(!over&&stuck>1)break;refused=stuck=0;last="";if(over)rounds=Math.min(28,round+10)}}
+  if(acted&&!a.content.trim()){job="talk";
    const{text}=await ask({say:[{role:"user",content:"(Your actions are done. Now speak — one or two lines in your voice about what you just did.)"}]});
    a.content=text}
   if(!a.content.trim()&&!a.tools.length){a.err=true;a.content="⚠ The brain sent back nothing. Try again, or test it under ⚙."}}
@@ -695,7 +731,7 @@ $("forge").onchange=e=>{S.forge=e.target.checked;save();$("forgeWarn").classList
  toast(S.forge?"The forge is lit":"The forge is cold — the needle is yours")};
 
 /* ===== brain settings ===== */
-$("setBtn").onclick=()=>{$("cfgBase").value=S.cfg.base;$("cfgKey").value=S.cfg.key;$("cfgModel").value=S.cfg.model;$("cfgLimit").value=S.cfg.limit;$("cfgAway").value=S.cfg.away;
+$("setBtn").onclick=()=>{$("cfgBase").value=S.cfg.base;$("cfgKey").value=S.cfg.key;$("cfgModel").value=S.cfg.model;$("cfgCode").value=S.cfg.code;$("cfgBig").value=S.cfg.big;showScores();$("cfgLimit").value=S.cfg.limit;$("cfgAway").value=S.cfg.away;
  for(const[k,id]of Object.entries(GH_BOXES))$(id).value=GH[k];$("ghAuto").checked=GH.auto!==false;$("set").classList.add("on")};
 function saveGh(){for(const[k,id]of Object.entries(GH_BOXES))GH[k]=$(id).value.trim();GH.auto=$("ghAuto").checked;
  try{localStorage.setItem("mistress-github",JSON.stringify(GH))}catch(e){}}
@@ -703,7 +739,7 @@ $("ghAuto").onchange=()=>{saveGh();toast(GH.auto?"She saves without asking":"She
 $("ghTest").onclick=async()=>{saveGh();if(!GH.token){toast("Paste the token first");return}
  try{await ghApi("GET");toast("GitHub: token works, file found",5000)}catch(e){toast("GitHub "+e.message,6000)}};
 $("setX").onclick=()=>$("set").classList.remove("on");
-function saveCfg(){S.cfg.base=$("cfgBase").value.trim()||S.cfg.base;S.cfg.key=$("cfgKey").value.trim();S.cfg.model=$("cfgModel").value.trim();
+function saveCfg(){S.cfg.base=$("cfgBase").value.trim()||S.cfg.base;S.cfg.key=$("cfgKey").value.trim();S.cfg.model=$("cfgModel").value.trim();S.cfg.code=$("cfgCode").value.trim();S.cfg.big=$("cfgBig").value.trim();
  for(const[k,id]of[["limit","cfgLimit"],["away","cfgAway"]]){const n=parseFloat($(id).value);if(n>=0)S.cfg[k]=n}
  saveGh();save()}
 $("cfgSave").onclick=()=>{saveCfg();$("set").classList.remove("on");toast("Brain wired")};
@@ -711,16 +747,20 @@ $("cfgSave").onclick=()=>{saveCfg();$("set").classList.remove("on");toast("Brain
 const BRAIN_TESTS=[
  ["Set the level to 20 for 10 seconds.",c=>c.name==="device"&&Math.abs(+c.x.level-20)<=5&&Math.abs(+c.x.hold-10)<=2],
  ["Your page contains exactly this text: Good evening…\nChange it to: Good night…\nUse write_source.",c=>c.name==="write_source"&&c.x.old==="Good evening…"&&/Good night/.test(c.x.new||"")]];
+$("scoreX").onclick=()=>{SCORE={};try{localStorage.removeItem("mistress-models")}catch(e){}showScores()};
 $("brainTest").onclick=async()=>{const out=$("brainOut");if(busy){toast("Wait for her to finish");return}
  saveCfg();if(!S.cfg.model){out.textContent="Fill in the model ID first.";return}
- busy=true;ctrl=new AbortController();let good=0;const bad=[];out.textContent="Testing…";
- try{for(const[q,right]of BRAIN_TESTS){
-  const{calls}=await call({model:S.cfg.model,temperature:.2,tools:TOOLS,tool_choice:"auto",messages:[{role:"system",content:"You control an app through tools. Answer the request with exactly one tool call and the right arguments."},{role:"user",content:q}]});
-  const got=calls.map(c=>{let x=null;try{x=JSON.parse(c.args||"{}")}catch(e){}return{name:c.name,x:x||{}}});
-  got.some(right)?good++:bad.push(got.length?"sent "+got.map(c=>c.name+" "+JSON.stringify(c.x)).join(", ").slice(0,160):"used no tool")}
-  NOTOOLS.delete(S.cfg.model);
-  out.textContent=good===2?"2 of 2: this model can use her tools.":good+" of 2: she will struggle with this model. It "+bad.join("; and ")+"."}
- catch(e){out.textContent=e.name==="AbortError"?"Stopped.":/tool|function/i.test(e.message)?"This model can't use tools at all. Pick another.":"Couldn't test: "+why(e)}
+ busy=true;ctrl=new AbortController();const lines=[];
+ for(const id of chain("big")){let good=0;const bad=[],say=t=>{lines.push(short(id)+": "+t);out.textContent=lines.join("\n")};
+  out.textContent=[...lines,short(id)+": testing…"].join("\n");
+  try{for(const[q,right]of BRAIN_TESTS){
+   const{calls}=await call({model:id,temperature:.2,tools:TOOLS,tool_choice:"auto",messages:[{role:"system",content:"You control an app through tools. Answer the request with exactly one tool call and the right arguments."},{role:"user",content:q}]});
+   const got=calls.map(c=>{let x=null;try{x=JSON.parse(c.args||"{}")}catch(e){}return{name:c.name,x:x||{}}});
+   got.some(right)?good++:bad.push(got.length?"sent "+got.map(c=>c.name+" "+JSON.stringify(c.x)).join(", ").slice(0,160):"used no tool")}
+   NOTOOLS.delete(id);delete DOWN[id];
+   say(good===2?"2 of 2, it can use her tools":good+" of 2, she will struggle with it. It "+bad.join("; and "))}
+  catch(e){if(e.name==="AbortError"){say("stopped");break}say(/tool|function/i.test(e.message)?"can't use tools at all, pick another":"couldn't test: "+why(e))}}
+ showScores();
  busy=false;ctrl=null};
 
 /* ===== wiring ===== */
