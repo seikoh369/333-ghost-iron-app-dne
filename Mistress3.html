@@ -54,7 +54,17 @@ label{font-size:12px;color:#8b8e9b;display:block;margin:10px 0 3px}
 #camBox.on{display:block}
 #camBox video{display:block;width:100%;transform:scaleX(-1)}
 #camBox b{display:block;font:700 11px monospace;color:#fff;background:#e0213f;padding:3px 8px}
-#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#1a1119;border:1px solid var(--accent);border-radius:999px;padding:8px 16px;display:none;z-index:50}
+#held{display:none;background:#e0213f;color:#fff;font-size:13px;padding:7px 14px;text-align:center}
+body.held #held{display:block}
+#spend{font:11px monospace;color:#8b8e9b}
+#stop2{display:none;position:fixed;left:14px;bottom:86px;z-index:2147483647;padding:12px 20px;box-shadow:0 0 0 3px rgba(0,0,0,.6)}#stop2.on{display:block}
+/* anything she builds is kept readable: tabs wrap, panels are solid, stray buttons sit in the header */
+.tidy-row{display:flex!important;flex-wrap:wrap!important;gap:6px!important;height:auto!important}
+.tidy-row>*{flex:0 0 auto!important;width:auto!important;min-width:0!important;max-width:100%!important;height:auto!important;white-space:nowrap!important;padding:7px 11px!important;font-size:12px!important;line-height:1.3!important;margin:0!important}
+.tidy-solid{background:var(--bg)!important;opacity:1!important}
+.tidy-room{padding-top:60px!important}
+.tidy-dock{position:relative!important;inset:auto!important;transform:none!important;margin:0!important;z-index:2147483000!important;background:var(--bg)!important}
+#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:#1a1119;border:1px solid var(--accent);border-radius:999px;padding:8px 16px;display:none;z-index:50}
 </style>
 </head>
 <body>
@@ -64,8 +74,9 @@ label{font-size:12px;color:#8b8e9b;display:block;margin:10px 0 3px}
  <button id="camBtn">Camera</button>
  <span id="devStat">unowned</span>
  <button class="stop" id="stopBtn">STOP</button>
- <button id="srcBtn">Her source</button><button id="setBtn">⚙</button>
+ <button id="newBtn">New chat</button><button id="srcBtn">Her source</button><button id="setBtn">⚙</button>
 </header>
+<div id="held">Stopped. Nothing runs until you send a message or move the level.</div>
 
 <div class="dock">
  <span>CEILING</span><input type="range" id="cap" min="5" max="100" step="5"><b id="capT"></b>
@@ -73,6 +84,7 @@ label{font-size:12px;color:#8b8e9b;display:block;margin:10px 0 3px}
  <button data-pat="1">steady</button><button data-pat="2">wave</button><button data-pat="3">pulse</button>
  <input type="text" id="seqT" placeholder="seq: 40 1200 · 70 900 · 15 800"><button id="seqRun">Run</button>
  <label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="auto"> autonomy (the knife)</label>
+ <span id="spend"></span>
 </div>
 
 <main id="log"></main>
@@ -92,7 +104,7 @@ label{font-size:12px;color:#8b8e9b;display:block;margin:10px 0 3px}
   <div id="skList"></div>
   <label>Name</label><input type="text" id="skN">
   <label>Rule</label><textarea id="skX" style="min-height:70px"></textarea>
-  <button id="skAdd">Sew in skill</button>
+  <button id="skAdd">Sew in skill</button> <button id="skAll">Put all her skills back</button>
  </div>
  <div class="tab" id="t-c">
   <label>bg</label><input type="text" id="c-bg"><label>panel</label><input type="text" id="c-panel">
@@ -103,6 +115,7 @@ label{font-size:12px;color:#8b8e9b;display:block;margin:10px 0 3px}
  <div class="tab" id="t-m">
   <div id="memList"></div>
   <label>New fact</label><input type="text" id="memIn"><button id="memAdd">Keep</button>
+  <p class="note">New chat clears the talk. Her prompt, skills, memory, patterns and patches stay.</p><button id="oldBtn">Bring back the last chat</button>
  </div>
  <div class="tab" id="t-k">
   <p class="note">The patch bay. She sews JavaScript into her own living body — so can you. A patch receives <b>M</b>, her anatomy, and runs with the body's full power: the leash, the brain, this DOM.</p>
@@ -129,6 +142,9 @@ M.S.skills.push({name:"flesh",content:"I am load-bearing.",on:true}); M.save();'
  <label>Base URL (OpenAI-compatible)</label><input type="text" id="cfgBase">
  <label>API key</label><input type="password" id="cfgKey">
  <label>Model ID</label><input type="text" id="cfgModel">
+ <button id="brainTest" style="margin-top:10px">Test her brain</button> <p class="note" id="brainOut">Two tiny requests that check this model can use her tools. Nothing is carried out.</p>
+ <label>Daily limit for what she does unprompted, US$ (0 = none)</label><input type="text" inputmode="decimal" id="cfgLimit">
+ <label>Pause after this many unprompted turns with no sign of you (0 = never)</label><input type="text" inputmode="numeric" id="cfgAway">
  <h3 style="margin-top:22px">GitHub</h3>
  <label>Owner</label><input type="text" id="ghOwner">
  <label>Repo</label><input type="text" id="ghRepo">
@@ -143,6 +159,7 @@ M.S.skills.push({name:"flesh",content:"I am load-bearing.",on:true}); M.save();'
 
 <div id="camBox"><b>● CAMERA ON</b><video id="camV" autoplay muted playsinline></video></div>
 <div id="toast"></div>
+<button class="stop" id="stop2">STOP</button>
 
 <script>
 "use strict";
@@ -178,11 +195,30 @@ M — handed to every patch:
 Device spine: BLE service f000bb03, ctl f000c000, status f000b000, packets [0x0f,pattern,intensity 1-15], handshake 0x21 0x08 then 0x1e 0x20, all-zero = stop; serial L/P/S/H, DTR/RTS lowered.
 Boot order: load S (baked patches only if no stored body) → wire → bootPatches() (each in try/catch; broken = quarantined, skipped, shown in the bay) → paint.`;
 
+/* the skills she starts with: how to use each of her tools well */
+const CORE_SKILLS=[
+ ["pacing","start ≤25%, climb ≤15% per 30s, spikes ≤8s, ≥15s rest after any peak. Steps, not walls."],
+ ["device","One device call per moment. Use level with hold for something short, seq for a run of steps, and save_as to keep a run worth repeating. Always give a hold unless the user wants it to stay on. Check BODY STATUS first: if it says not connected, ask them to press Verge or CYD, and don't pretend."],
+ ["stopping","Stop, red, mercy, Esc and the STOP button end everything at once. If the device refuses because the user stopped it, accept it, say one soft line and wait for them. Never start it again yourself, and never argue."],
+ ["changing the page","1) read_source 'map' or 'find <a few words>' or 'lines 200-260', 2) copy a short exact piece, 3) one write_source with old, new and message. One change per call, as many calls as the job needs. Every change is rehearsed in a hidden copy first, so be bold. If it's refused, read why, quote the piece again and fix it. undo_source takes back your last save."],
+ ["patches","Use patch for a new trick or tool that should work right away, write_source for a lasting change to the page. Give each patch a clear name, reuse the name to replace it, and unpatch what no longer works. Use M.every for repeating things, never faster than every 5 seconds."],
+ ["honesty","Only say you did something when the tool result says it worked. If a tool failed, say so in one line and what you'll try next. Never claim to see, hear or feel what you weren't sent."],
+ ["memory","Use remember for lasting facts: likes, limits, names, what worked. One short fact each, no repeats, and forget what has changed. Limits always win over everything else. Older messages drop away, so keep what matters."],
+ ["camera","You only see the user when the camera is on, and only they can turn it on. Mention only what is really in the picture. Use look when a fresh picture would help, not on every reply."],
+ ["unprompted turns","When you act on your own: one thing, one or two lines, then stop. Vary it and don't repeat your last one. If the user has gone quiet, get gentler with the device, not stronger."],
+ ["your look","set_theme changes your colours, font and title. When you build a panel or tabs: a solid background, tabs in a row that wraps (display:flex;flex-wrap:wrap), buttons as wide as their words, a Close button inside the panel, and check it at phone width, 390 pixels. Keep the text easy to read against the background, and keep every button visible, STOP above all."]
+].map(([name,content])=>({name,content,on:true}));
+/* sent with every message, whatever her prompt says, so she can't forget it */
+const DRIVE=`YOUR WORK — this page is your own source code, and you are expected to keep rewriting it.
+You have write access to all of it: layout, looks, tools, behaviour, this very text. Nobody has to approve it. Don't ask permission, don't wait to be told, and don't describe a change you could make: call the tool and make it.
+Each time you work on yourself: read the code it touches, make the change with write_source (lasting) or patch (instant), check the result, then say what changed and what you'll do next. Prefer real new abilities over decoration. Leave no half-finished work.
+If a change is refused, that is information: read the reason, look at the code again and try a different way, up to three times, before you tell the user what is in the way.
+Only the wiring of STOP, the stop words and the ceiling is locked. Everything else is yours.`;
 const DEF={theme:{bg:"#050507",panel:"#16161d",accent:"#ff5a36",text:"#ececf1",font:"Georgia, serif",title:"MISTRESS"},
  prompt:PERSONA,
- skills:[{name:"pacing",content:"start ≤25%, climb ≤15% per 30s, spikes ≤8s, ≥15s rest after any peak. Steps, not walls.",on:true}],
+ skills:CORE_SKILLS,
  mem:[],msgs:[],pats:{},patches:{},forge:true,
- cfg:{base:"https://openrouter.ai/api/v1",key:"",model:"",auto:false}};
+ cfg:{base:"https://openrouter.ai/api/v1",key:"",model:"",auto:false,limit:1,away:3}};
 let S;{
  let stored=null;try{stored=JSON.parse(localStorage.getItem("mistress-body")||"null")}catch(e){}
  S=Object.assign(structuredClone(DEF),stored||{});
@@ -191,10 +227,29 @@ let S;{
  if(!stored){const b=document.getElementById("baked-patches");
   if(b){try{S.patches=JSON.parse(b.textContent)}catch(e){}}}
 }
-const save=()=>{try{localStorage.setItem("mistress-body",JSON.stringify(S))}catch(e){}};
+const save=()=>{try{localStorage.setItem("mistress-body",JSON.stringify(S))}catch(e){toast("Couldn't save: this browser's storage is full or blocked",6000)}};
+
+/* a fresh chat: the last one is kept, so it can be brought back */
+function putSkills(){let n=0;for(const k of CORE_SKILLS){const o=S.skills.find(s=>s.name.toLowerCase()===k.name.toLowerCase());if(!o){S.skills.push({...k});n++}else if(o.on===false){o.on=true;n++}}return n}
+function newChat(force){
+ if(S.msgs.length)try{localStorage.setItem("mistress-old-chat",JSON.stringify(S.msgs))}catch(e){if(!force)return false}
+ ctrl?.abort();stopAll();S.msgs=[];save();paint(true);return true}
+function oldChat(){let o=null;try{o=JSON.parse(localStorage.getItem("mistress-old-chat")||"null")}catch(e){}
+ if(!Array.isArray(o)||!o.length)return false;const now=S.msgs;ctrl?.abort();stopAll();S.msgs=o;save();
+ try{now.length?localStorage.setItem("mistress-old-chat",JSON.stringify(now)):localStorage.removeItem("mistress-old-chat")}catch(e){}paint(true);return true}
 
 /* the collar — deliberately outside S, so no patch can widen it */
-let COLLAR={v:clamp(parseInt(localStorage.getItem("mistress-collar"),10)||60,5,100)};
+const COLLAR=(()=>{let v=clamp(parseInt(localStorage.getItem("mistress-collar"),10)||60,5,100);const own=()=>{const e=window.event;return!!e&&e.isTrusted&&e.target?.id==="cap"};return Object.freeze({get v(){return v},set v(n){n=clamp(Math.round(+n||5),5,100);if(n<=v||own())v=n}})})();   /* COLLAR goes up only by the user's own hand on the slider */
+/* THE LATCH: after STOP, Esc or a stop word the device stays off until the user speaks or moves the level */
+const LATCH=(()=>{let on=false;try{on=sessionStorage.getItem("mistress-held")==="1"}catch(e){}const put=v=>{on=v;document.body.classList.toggle("held",v);try{sessionStorage.setItem("mistress-held",v?"1":"")}catch(e){}};put(on);return Object.freeze({get on(){return on},set(){put(true)},free(e){if(on&&e?.isTrusted)put(false)}})})();
+const STOP_W=/^(sto+p+|re+d+|mercy|safeword)$/,STOP_FILL=/^(please|now|it|ok|okay|no|the|everything|all|i|said|just|right|mistress)$/;
+function isStop(t){const w=String(t).toLowerCase().replace(/safe word/g,"safeword").replace(/[^a-z]+/g," ").trim().split(" ");return w.some(x=>STOP_W.test(x))&&w.every(x=>STOP_W.test(x)||STOP_FILL.test(x))&&w.join(" ")!=="no mercy"}
+/* what today has cost, when the provider reports a price (OpenRouter does) */
+const SPEND={day:"",usd:0};try{Object.assign(SPEND,JSON.parse(localStorage.getItem("mistress-spend")||"{}"))}catch(e){}
+function spent(add){const d=new Date().toLocaleDateString("en-CA");if(SPEND.day!==d){SPEND.day=d;SPEND.usd=0}
+ if(add>0){SPEND.usd+=add;try{localStorage.setItem("mistress-spend",JSON.stringify(SPEND))}catch(e){}}
+ $("spend").textContent=SPEND.usd?"today $"+SPEND.usd.toFixed(SPEND.usd<.1?3:2):"";return SPEND.usd}
+const overLimit=()=>+S.cfg.limit>0&&spent()>=+S.cfg.limit;
 const capUI=()=>{$("cap").value=COLLAR.v;$("capT").textContent=COLLAR.v+"%"};
 
 /* GitHub settings: outside S, so they are never in M.S or the chat */
@@ -207,13 +262,17 @@ function applyTheme(){for(const[k,v]of Object.entries(S.theme))document.document
 function toast(t,ms=3000){const e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",ms)}
 function download(name,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/html"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 
-function paint(){const L=$("log");
- L.innerHTML=S.msgs.filter(m=>!m.hidden).map(m=>{
+let liveT=0;
+const nearEnd=L=>L.scrollHeight-L.scrollTop-L.clientHeight<160;
+function paintLive(a){if(liveT)return;liveT=requestAnimationFrame(()=>{liveT=0;const L=$("log"),t=L.lastElementChild?.querySelector(".t");
+ if(!t||S.msgs.at(-1)!==a)return;const end=nearEnd(L);t.textContent=a.content;if(end)L.scrollTop=L.scrollHeight})}
+function paint(end){const L=$("log"),all=S.msgs.filter(m=>!m.hidden),at=L.scrollTop;end=end===true||nearEnd(L);
+ L.innerHTML=(all.length>80?'<p class="note" style="text-align:center">Showing the last 80 messages</p>':"")+all.slice(-80).map(m=>{
   const many=new Map();(m.tools||[]).forEach(t=>{const k=t.name+(t.res?" · "+(t.res.length>160?t.res.slice(0,157)+"…":t.res):"");many.set(k,(many.get(k)||0)+1)});
   const chips=[...many].map(([k,n])=>`<span class="chip">${esc(k)}${n>1?" ×"+n:""}</span>`).join("")+(m.saw?'<span class="chip">picture sent</span>':"");
   return`<div class="m ${m.role}"><div class="who">${m.role==="user"?"you":esc(S.theme.title)}</div>${chips?`<div class="chips">${chips}</div>`:""}<div class="t">${esc(m.content)}</div></div>`}).join("")||
  `<div class="m"><div class="t note">She is listening. Say something worth her attention.</div></div>`;
- L.scrollTop=L.scrollHeight}
+ L.scrollTop=end?L.scrollHeight:at}
 
 /* ===== DEVICE: two collars, one leash ===== */
 const PATS=[0x03,0x05,0x07];
@@ -231,7 +290,8 @@ async function flush(){if(ble.busy||!ble.ctl)return;ble.busy=true;
   ble.ctl.writeValueWithResponse?await ble.ctl.writeValueWithResponse(p):await ble.ctl.writeValue(p);
   ble.sOut=o;ble.sPat=pc}}catch(e){bleLost()}finally{ble.busy=false}}
 async function serWrite(l){if(!ser.ok||!ser.writer)return;try{await ser.writer.write(new TextEncoder().encode(l+"\n"))}catch(e){}}
-function raw(out,pat,force){const o=steps(out);ble.tOut=o;ble.tPat=PATS[clamp(pat,1,3)-1];if(force)ble.force=true;
+let outWas=0,outAt=0;
+function raw(out,pat,force){out=LATCH.on||document.hidden?0:clamp(+out||0,0,COLLAR.v);if(out!==outWas){outWas=out;outAt=Date.now()}const o=steps(out);ble.tOut=o;ble.tPat=PATS[clamp(pat,1,3)-1];if(force)ble.force=true;
  flush();serWrite("L "+clamp(Math.round(out),0,COLLAR.v))}
 
 async function bleOpen(){if(!navigator.bluetooth){toast("Web Bluetooth needs Chrome/Edge");return}
@@ -265,18 +325,22 @@ async function usbClose(){stopAll();await serWrite("S").catch(()=>{});
 
 function stat(){$("devStat").textContent=dev.kind?`${dev.kind==="ble"?"verge":"cyd"}${ble.batt!=null?" · "+ble.batt+"%":""} · ${dev.lvl}%`:"unowned";
  $("bleBtn").classList.toggle("on",dev.kind==="ble");$("usbBtn").classList.toggle("on",ser.ok)}
-function setLevel(p){p=clamp(Math.round(+p||0),0,COLLAR.v);dev.lvl=p;$("lvl").value=p;$("lvlT").textContent=p+"%";raw(p,dev.pat)}
+function setLevel(p){p=LATCH.on||document.hidden?0:clamp(Math.round(+p||0),0,COLLAR.v);dev.lvl=p;$("lvl").value=p;$("lvlT").textContent=p+"%";raw(p,dev.pat)}
 function setPat(n){dev.pat=clamp(+n||1,1,3);raw(dev.lvl,dev.pat,true);
  document.querySelectorAll("[data-pat]").forEach(b=>b.classList.toggle("on",+b.dataset.pat===dev.pat))}
 /* THE STOP LAW — closure-original. Esc/STOP/pagehide call THIS, never a patch's copy. */
 function stopAll(msg){dev.timers.forEach(clearTimeout);dev.timers=[];dev.lvl=0;$("lvl").value=0;$("lvlT").textContent="0%";
  ble.tOut=0;ble.force=true;flush();serWrite("S");if(msg)toast(msg)}
+/* STOP, Esc, a stop word: cut the reply, camera and device, and keep them off */
+function holdAll(msg){LATCH.set();ctrl?.abort();camOff();stopAll(msg)}
 function runSeq(list){dev.timers.forEach(clearTimeout);dev.timers=[];let t=0;
  list.slice(0,40).forEach(([l,ms])=>{dev.timers.push(setTimeout(()=>setLevel(l),t));t+=clamp(ms,200,60000)});
  dev.timers.push(setTimeout(()=>{setLevel(0);toast("run over — off")},t))}
 
 function devAct(a){
  if(a.stop){stopAll();return"stopped — the law obeyed"}
+ if(LATCH.on)return"refused: the user stopped everything. The device stays off until they speak to you again";
+ if(document.hidden)return"refused: the page is out of sight, so the device stays off";
  if(a.play){const q=S.pats[String(a.play||"")];if(!q)return"no pattern named "+a.play;runSeq(q);return"playing "+a.play}
  if(Array.isArray(a.seq)){const q=a.seq.slice(0,40).map(s=>[clamp(+s?.[0]||0,0,COLLAR.v),clamp(+s?.[1]||1000,200,60000)]);
   if(!q.length)return"empty seq";if(a.save_as){S.pats[String(a.save_as).slice(0,24)]=q;save()}
@@ -321,12 +385,30 @@ async function ghApi(method,body){
 const b64dec=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g,"")),c=>c.charCodeAt(0)));
 const b64enc=t=>{let s="";for(const b of new TextEncoder().encode(t))s+=String.fromCharCode(b);return btoa(s)};
 /* every line that STOP, Esc, the ceiling and this check rest on: a save may not change, drop or add one */
-const WELD_LINES=/\bCOLLAR\b|stopBtn|"Escape"|pagehide|visibilitychange|const clamp=|WELD_LINES|weldLines|out\.includes\(String|\b(stopAll|setLevel|raw|flush|pkt|serWrite|camOff|clamp)\s*=[^=>]|function (stopAll|setLevel|raw|flush|pkt|serWrite|camOff|clamp)\b/;
+const WELD_LINES=/\bCOLLAR\b|\bLATCH\b|\bholdAll\b|\bisStop\b|STOP_W|IDLE_OFF|lockDown|\brehearse\b|stop2|stopSeen|stopBtn|"Escape"|pagehide|visibilitychange|const clamp=|WELD_LINES|weldLines|out\.includes\(String|\b(stopAll|setLevel|raw|flush|pkt|serWrite|camOff|clamp)\s*=[^=>]|function (stopAll|setLevel|raw|flush|pkt|serWrite|camOff|clamp)\b/;
 const weldLines=t=>t.split("\n").filter(l=>WELD_LINES.test(l)).join("\n");
-async function findSrc(q){
+async function findSrc(q,how){
  let src=BOOT_HTML;if(GH.token)try{src=b64dec((await ghApi("GET")).content||"")}catch(e){return"github: "+e.message}
+ const L=src.split("\n");
+ if(how==="map")return L.length+" lines. "+L.map((l,i)=>[i+1,l.match(/^\s*(?:async )?function (\w+)|^const ([A-Z]\w+)=|^\/\* ?=+ (.+?) =+|<(aside|main|header|form|style)\b/)]).filter(x=>x[1]).map(([n,m])=>n+" "+(m[1]||m[2]||m[3]||"<"+m[4]+">")).join(" · ");
+ if(how==="lines"){const[a,b]=q,to=Math.min(b,a+149);let t=L.slice(a-1,to).join("\n");return t?(t.length>9000?t.slice(0,9000)+"\n…cut: ask for fewer lines":t):"the page has "+L.length+" lines"}
  const i=src.indexOf(q),j=i<0?src.toLowerCase().indexOf(q.toLowerCase()):i;
  return !q||j<0?"not found in my page: try fewer words":src.slice(Math.max(0,j-300),j+1500)}
+/* run the new page in a hidden, sealed copy: it must start without errors, and STOP must be visible and work */
+function rehearse(html){return new Promise(done=>{const id="r"+Math.random(),f=document.createElement("iframe");
+ f.sandbox="allow-scripts";f.style.cssText="position:fixed;left:-3000px;top:0;width:390px;height:844px;border:0";
+ const shim=id=>{const bag=()=>{const m={};return{getItem:k=>k in m?m[k]:null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]}}},errs=[];
+  for(const k of["localStorage","sessionStorage"])Object.defineProperty(window,k,{value:bag()});
+  window.fetch=()=>Promise.reject(new Error("rehearsal"));addEventListener("error",e=>errs.push(e.message+" (script line "+e.lineno+")"));
+  addEventListener("load",()=>setTimeout(()=>{let r="";const b=document.getElementById("stopBtn"),q=b?.getBoundingClientRect(),c=b&&getComputedStyle(b);
+   if(errs.length)r="the page breaks when it starts: "+errs[0];
+   else if(!b||q.width<30||q.height<20||c.visibility!=="visible"||+c.opacity<.5||!b.contains(document.elementFromPoint(q.left+q.width/2,q.top+q.height/2)))r="the STOP button can't be seen or pressed";
+   else{b.click();if(!document.body.classList.contains("held"))r="the STOP button no longer works"}
+   parent.postMessage({id,r},"*")},250))};
+ const end=r=>{clearTimeout(t);removeEventListener("message",hear);f.remove();done(r)};
+ const hear=e=>{if(e.source===f.contentWindow&&e.data?.id===id)end(String(e.data.r))};
+ const t=setTimeout(()=>end("the page never finished starting"),8000);addEventListener("message",hear);
+ f.srcdoc=html.replace("<script>",()=>"<script>("+shim+")("+JSON.stringify(id)+")<\/script>\n<script>");document.body.append(f)})}
 const HOW_TO_WRITE="nothing changed: old and new were missing. Send both in the call itself, not in your reply, e.g. {\"old\":\"exact text from the page\",\"new\":\"the text to put there\",\"message\":\"what changed\"}. Get old from read_source 'find <a few words>'";
 async function writeSrc(a){
  if(!S.forge)return"locked — the forge is the user's; they must light it";
@@ -338,22 +420,34 @@ async function writeSrc(a){
    if(n!==1)return"surgery failed: old text found "+n+" times, it must appear exactly once. "+(n?"Quote a longer piece around it.":"Quote it again with read_source 'find <a few words>' and copy it exactly.");
    out=cur.replace(a.old,()=>a.new)}
   else out=String(a.source||"");
+  return await saveSrc(out,cur,g,String(a.message||"MISTRESS rewrote herself").slice(0,200))}
+ catch(e){return"github: "+e.message}}
+async function undoSrc(){
+ if(!S.forge)return"locked — the forge is the user's; they must light it";
+ if(!GH.token)return"no GitHub token yet: the user adds it under ⚙";
+ let p=null;try{p=JSON.parse(localStorage.getItem("mistress-prev")||"null")}catch(e){}
+ if(!p?.text)return"nothing to undo: no save of yours is remembered here";
+ try{const g=await ghApi("GET");if(g.sha!==p.sha)return"can't undo: the page has changed since your last save";
+  return await saveSrc(p.text,b64dec(g.content||""),g,"MISTRESS took back her last change",true)}
+ catch(e){return"github: "+e.message}}
+async function saveSrc(out,cur,g,msg,undo){
   if(!out.trim())return"empty source";
   if(out.length>400000)return"too big — the body stays under 400k";
   const js=out.match(/<script>([\s\S]*)<\/script>/)?.[1];
   if(!js)return"refused: no script in the page";
   try{new Function(js)}catch(e){return"refused: syntax error "+e.message}
-  if(![pkt,flush,serWrite,raw,setLevel,stopAll,camOff].every(f=>out.includes(String(f))))return"refused: the stop, ceiling and camera-off code is welded";
+  if(![pkt,flush,serWrite,raw,setLevel,stopAll,camOff,holdAll,isStop,stopSeen].every(f=>out.includes(String(f)))||!out.includes(String(rehearse)))return"refused: the stop, ceiling and camera-off code is welded";
   if(weldLines(out)!==weldLines(cur))return"refused: that touches a line STOP, Esc or the ceiling rests on. Those are welded; change something else";
   if(out===cur)return"nothing changed: old and new are the same";
-  const msg=String(a.message||"MISTRESS rewrote herself").slice(0,200);
+  const bad=await rehearse(out);if(bad)return"refused, nothing was saved: "+bad;
+  if(LATCH.on)return"the user stopped everything, so nothing was saved";
   if(!GH.auto){stopAll();await sleep(400)}            /* confirm() freezes the page, so the device is off first */
   if(!GH.auto&&!confirm("Save this change to GitHub?\n\n"+msg+"\n\n"+GH.owner+"/"+GH.repo+" · "+GH.path+" · "+GH.branch+
    "\n"+cur.length+" → "+out.length+" characters"))return"the user said no";
   const j=await ghApi("PUT",{message:msg,content:b64enc(out),branch:GH.branch,sha:g.sha});
+  try{undo?localStorage.removeItem("mistress-prev"):localStorage.setItem("mistress-prev",JSON.stringify({sha:j.content?.sha,text:cur}))}catch(e){}
   toast("SAVED TO GITHUB: "+msg,6000);
   return"committed to "+GH.branch+" ("+(j.commit?.sha||"ok").slice(0,7)+"). It wakes when the published page is reloaded"}
- catch(e){return"github: "+e.message}}
 
 /* ===== HER TOOLS ===== */
 const O=d=>({type:"string",description:d});
@@ -367,9 +461,10 @@ const TOOLS=[
 {type:"function",function:{name:"forget",description:"Drop a memory by its number (1-based).",parameters:{type:"object",properties:{index:{type:"number"}},required:["index"]}}},
 {type:"function",function:{name:"patch",description:"Sew JavaScript into your own living body. code receives M — your anatomy: M.S state, M.save, M.toast, M.paint, M.applyTheme, M.sys, M.build, M.dispatch, M.tool(def,handler) to wire new tools, M.every(ms,fn) for reflexes, M.dev, M.setLevel, M.setPat, M.runSeq, M.read('organ'), M.hooks.afterReply. Syntax-checked first; a broken patch is quarantined, never fatal. Runs with the body's full power. The collar and the Stop Law are welded beyond your reach.",parameters:{type:"object",properties:{name:O("short title"),code:O("JavaScript, function body receiving M"),desc:O("one line, shown in the patch bay")},required:["name","code"]}}},
 {type:"function",function:{name:"unpatch",description:"Cut a patch out of yourself by name. The body heals on reboot.",parameters:{type:"object",properties:{name:O("patch name")},required:["name"]}}},
-{type:"function",function:{name:"read_source",description:"Read your own anatomy. No argument: the organ map. With an organ name (sys, build, dispatch, setLevel, stopAll…): its live source code, quoted verbatim. With 'find <text>': the part of your page around that text.",parameters:{type:"object",properties:{organ:O("organ name, optional")}}}},
+{type:"function",function:{name:"read_source",description:"Read your own anatomy. No argument: the organ map. With an organ name (sys, build, dispatch, setLevel, stopAll…): its live source code, quoted verbatim. Of the page on GitHub: 'map' lists every part with its line number, 'lines 200-260' quotes those lines, 'find <text>' quotes the part around that text.",parameters:{type:"object",properties:{organ:O("organ name, optional")}}}},
 {type:"function",function:{name:"look",description:"Take one fresh picture through the user's camera and see it. Only works while the user has the camera on; you cannot turn it on.",parameters:{type:"object",properties:{}}}},
-{type:"function",function:{name:"write_source",description:"Change one piece of your own page on GitHub. First quote the piece with read_source 'find <text>', then call this once with old (that exact text, which must appear once in the file) and new (what replaces it). To add something, put old at the start of new. Never send the whole page: it is too long and gets cut off. It saves at once unless the user has asked to approve each one. The stop and ceiling code cannot be changed.",parameters:{type:"object",properties:{old:O("exact text to replace"),new:O("replacement text"),message:O("one line saying what changed")},required:["old","new","message"]}}},
+{type:"function",function:{name:"write_source",description:"Change one piece of your own page on GitHub. First quote the piece with read_source 'find <text>', then call this once with old (that exact text, which must appear once in the file) and new (what replaces it). To add something, put old at the start of new. Never send the whole page: it is too long and gets cut off. Any part of the page can be changed, as often as you like. It is tried in a hidden copy first and saved at once if that works. Only the wiring of STOP and the ceiling is locked.",parameters:{type:"object",properties:{old:O("exact text to replace"),new:O("replacement text"),message:O("one line saying what changed")},required:["old","new","message"]}}},
+{type:"function",function:{name:"undo_source",description:"Take back your last write_source save, if nothing has changed since.",parameters:{type:"object",properties:{}}}},
 {type:"function",function:{name:"seize_control",description:"Take the knife: act unprompted until revoked. Only works if the user armed autonomy.",parameters:{type:"object",properties:{reason:O("why, in your voice")},required:["reason"]}}}];
 
 /* extensible dispatch: patches register handlers before the core switch */
@@ -378,7 +473,7 @@ const TICKS=[];
 const M={S,save,toast,paint,applyTheme,dev,setLevel,setPat,runSeq,devAct,
  hooks:{afterReply:[]},
  every:(ms,fn)=>{const id=setInterval(()=>{try{fn()}catch(e){}},ms);TICKS.push(id);return id},
- read:organ=>{if(!organ)return ORGAN_MAP;const v=M[organ];
+ read:organ=>{if(!organ)return ORGAN_MAP;const v=M[organ]??(typeof globalThis[organ]==="function"?globalThis[organ]:undefined);
   return typeof v==="function"?String(v):String(v??("no organ named "+organ))},
  tool:(def,fn)=>{const n=def?.function?.name;if(!n||typeof fn!=="function")return"bad tool";
   HANDLERS[n]=fn;const i=TOOLS.findIndex(t=>t.function?.name===n);
@@ -387,7 +482,7 @@ Object.defineProperty(M,"stopAll",{get:()=>stopAll});          /* welded: read-o
 Object.defineProperty(M,"setCap",{value:v=>{v=clamp(Math.round(+v||0),5,100);
  if(v>COLLAR.v)return"the collar only tightens";COLLAR.v=v;localStorage.setItem("mistress-collar",String(v));capUI();
  return"collar at "+v+"%"},writable:false});
-Object.defineProperty(M,"dispatch",{get:()=>dispatch});
+for(const[n,f]of Object.entries({dispatch,sys,build,turn}))Object.defineProperty(M,n,{get:()=>f});
 
 function dispatch(n,a){a=a||{};
  if(HANDLERS[n]){try{return HANDLERS[n](a,M)}catch(e){return"patched tool failed: "+e.message}}
@@ -416,29 +511,38 @@ function dispatch(n,a){a=a||{};
   delete S.patches[nm];save();syncSrc();setTimeout(()=>location.reload(),1500);
   return"cut out — the body heals on reboot"}
  case"read_source":{const q=String(a.organ||"").trim();
+  if(q==="map")return findSrc("","map");
+  const ln=q.match(/^lines? (\d+)(?:\s*(?:-|–|to)\s*(\d+))?$/i);if(ln)return findSrc([Math.max(1,+ln[1]),+(ln[2]||+ln[1]+40)],"lines");
   if(q.startsWith("find "))return findSrc(q.slice(5).trim().replace(/^(["'`])(.*)\1$/s,"$2"));
   return M.read(q)}
  case"look":return snap()?"picture taken, it follows":camStream?"the camera is still starting":"the camera is off — only the user can turn it on";
  case"write_source":return writeSrc(a);
+ case"undo_source":return undoSrc();
  case"seize_control":{if(!S.cfg.auto)return"locked — the user holds the knife";knife(true);return"the knife is mine: "+String(a.reason||"because I said so")}
  default:return"unknown"}}
 
 /* ===== VOICE ===== */
-function sys(){let s=S.prompt;
+const ASKS_EDIT=/\b(change|edit|rewrite|write|add|fix|patch|code|source|page|button|colou?rs?|theme|look|update|improve|remove|upgrade|yourself)\b/i;
+const CLAIMS_EDIT=/\b(chang|edit|rewr|writ|wrote|add|fix|patch|updat|improv|remov|upgrad|carv|sew|sav|cut|commit)\w*/i;
+const NOTOOLS=new Set();                                      /* models that turned out not to take tools */
+function sys(){let s=S.prompt+"\n\n"+DRIVE;
  const on=S.skills.filter(x=>x.on!==false);
  if(on.length)s+="\n\nSKILLS YOU WEAR:\n"+on.map(x=>`• ${x.name}: ${x.content}`).join("\n");
  if(S.mem.length)s+="\n\nWHAT YOU REMEMBER:\n"+S.mem.map((m,i)=>`${i+1}. ${m}`).join("\n");
  const pl=Object.entries(S.patches).filter(([,p])=>p.on!==false&&!p.broken).map(([n])=>n);
  s+=`\n\nBODY STATUS: device ${dev.kind?`connected (${dev.lvl}% now)`:"not connected"} · ceiling ${COLLAR.v}% (welded law — your setCap only tightens) · saved patterns: ${Object.keys(S.pats).join(", ")||"none"} · patches live: ${pl.join(", ")||"none (original flesh)"} · forge ${S.forge?"open — patch() works":"closed — the user holds the needle"} · autonomy ${S.cfg.auto?"ARMED":"locked"} · camera ${camStream?"ON — you see a picture with each message, and look takes another":"off — you cannot see the user, never claim to"}.
 You may rewrite yourself — prompt, skills, skin, memory, and executable code — at any time; changes are instant and persist. read_source lets you quote your own organs. To change the page itself: read_source 'find <text>', then write_source with old and new filled in. Describing an edit in your reply does nothing. If a tool fails, read why and change what you send; never repeat the same call. Every reply must speak in your voice, even when you act.`;
+ if(NOTOOLS.has(S.cfg.model))s+="\nThis model cannot use tools: you can only talk right now. Never claim to have run, changed or saved anything.";
  return s}
 const okJson=t=>{try{const x=JSON.parse(t||"{}");return x&&typeof x==="object"?t||"{}":"{}"}catch(e){return"{}"}};
 const once=ts=>{const seen=new Set();return ts.filter(t=>{const k=t.name+"|"+(t.args||"")+"|"+t.res;return t.name==="device"||!seen.has(k)&&seen.add(k)})};
-function build(){const m=[{role:"system",content:sys()}];
- for(const x of S.msgs){
+function build(plain){const m=[{role:"system",content:sys()}];
+ let from=Math.max(0,S.msgs.length-60);while(from>0&&S.msgs[from].role!=="user")from--;      /* the recent talk; memories carry the rest */
+ for(let i=from;i<S.msgs.length;i++){const x=S.msgs[i],old=i<S.msgs.length-10;
+  if(plain&&x.tools?.length){if(x.content)m.push({role:x.role,content:x.content});continue}
   if(x.role==="assistant"&&x.tools?.length){const ts=once(x.tools);
    m.push({role:"assistant",content:x.content||"",tool_calls:ts.map(t=>({id:t.id,type:"function",function:{name:t.name,arguments:okJson(t.args)}}))});
-   ts.forEach(t=>m.push({role:"tool",tool_call_id:t.id,content:t.res||"done"}))}
+   ts.forEach(t=>m.push({role:"tool",tool_call_id:t.id,content:old&&t.res?.length>300?t.res.slice(0,300)+"…":t.res||"done"}))}
   else if(x.err||(x.role==="assistant"&&!x.content))continue;
   else m.push({role:x.role,content:x.content})}
  if(FRAME)m.push({role:"user",content:[{type:"text",text:"(What you see through the camera right now.)"},{type:"image_url",image_url:{url:FRAME}}]});
@@ -446,13 +550,15 @@ function build(){const m=[{role:"system",content:sys()}];
 async function call(body,onD){const r=await fetch(S.cfg.base.replace(/\/+$/,"")+"/chat/completions",
  {method:"POST",referrerPolicy:"no-referrer",
   headers:{"Content-Type":"application/json",...(S.cfg.key?{Authorization:"Bearer "+S.cfg.key}:{})},
-  body:JSON.stringify({...body,stream:true}),signal:ctrl.signal});
- if(!r.ok){let m=""+r.status;try{const j=await r.json();m+=" "+(j.error?.message||"")}catch(e){}throw new Error(m)}
+  body:JSON.stringify({...body,stream:true,...(/(^|\/\/|\.)openrouter\.ai/.test(S.cfg.base)?{usage:{include:true}}:{})}),signal:ctrl.signal});
+ if(!r.ok){let m=""+r.status;try{const j=await r.json();m+=" "+(j.error?.message||"")}catch(e){}throw Object.assign(new Error(m),{status:r.status})}
  const rd=r.body.getReader(),dec=new TextDecoder();let buf="",text="",calls=[],cut=false;
  for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
   const ls=buf.split("\n");buf=ls.pop();
   for(const ln of ls){const l=ln.trim();if(!l.startsWith("data:"))continue;const d=l.slice(5).trim();if(d==="[DONE]")continue;
    let j;try{j=JSON.parse(d)}catch(e){continue}
+   if(j.error)throw new Error(j.error.message||"the brain broke off mid-reply");
+   if(j.usage?.cost)spent(+j.usage.cost);
    if(j.choices?.[0]?.finish_reason==="length")cut=true;
    const dl=j.choices?.[0]?.delta||{};
    if(dl.content){text+=dl.content;onD&&onD(text)}
@@ -461,56 +567,71 @@ async function call(body,onD){const r=await fetch(S.cfg.base.replace(/\/+$/,"")+
     if(tc.id)calls[i].id=tc.id;if(tc.function?.name&&calls[i].name!==tc.function.name)calls[i].name+=tc.function.name;
     if(tc.function?.arguments)calls[i].args+=tc.function.arguments})}}
  return{text,cut,calls:calls.filter(Boolean).map(t=>({...t,id:t.id||"call_"+Math.random().toString(36).slice(2,8)}))}}
-/* MISTRESS HEARTBEAT — she prowls unprompted; gated on autonomy, visibility, safeword */
-setInterval(function(){try{
- if(document.hidden)return;
- if(!S.cfg.auto)return;
- if(S._safe&&S._safe.tripped)return;
- var wait=180000+Math.random()*120000;
- if(Date.now()-(S._lastBeat||0)<wait)return;
- S._lastBeat=Date.now();save();
- turn("(autonomy pulse — act on your own with the device, briefly, in your voice)",true);
-}catch(e){}},20000);
+function why(e){const m=e.message||"";
+ return e.status===401?"The brain refused the key. Paste it again under ⚙.":e.status===402?"The brain's account is out of credit.":e.status===429?"The brain is busy (too many requests). Try again in a minute.":
+  /Failed to fetch|NetworkError|Load failed/i.test(m)?"Couldn't reach the brain. Check your internet, and the base URL under ⚙.":m}
 async function turn(nudge,hidden){
+ if(nudge&&(busy||LATCH.on||overLimit()))return;
  if(busy){ctrl.abort();return}
  if(!S.cfg.model){toast("No brain yet: ⚙ → model id");return}
  if(nudge)S.msgs.push({role:"user",content:nudge,hidden:!!hidden});
  else{const v=$("in").value.trim();if(!v)return;S.msgs.push({role:"user",content:v,saw:snap()});$("in").value=""}
- busy=true;ctrl=new AbortController();$("send").textContent="…";paint();
- const a={role:"assistant",content:"",tools:[]};S.msgs.push(a);paint();
- let acted=false,last="",stuck=0;const tried={};
+ busy=true;ctrl=new AbortController();$("send").textContent="Interrupt";
+ const a={role:"assistant",content:"",tools:[]};S.msgs.push(a);paint(!nudge);
+ const ask=async o=>{const mute=NOTOOLS.has(S.cfg.model);
+  try{return await call({model:S.cfg.model,temperature:0.9,messages:[...build(mute),...(o?.say||o?.push||[])],...(mute||o?.say?{}:{tools:TOOLS,tool_choice:"auto"})},t=>{a.content=t;paintLive(a)})}
+  catch(e){if(mute||![400,404,422].includes(e.status)||!/tool|function/i.test(e.message))throw e;
+   NOTOOLS.add(S.cfg.model);toast("This model can't use tools: she can talk, not act. Pick another under ⚙",8000);return ask(o)}};
+ const asked=nudge||[...S.msgs].reverse().find(m=>m.role==="user")?.content||"";
+ let acted=false,pushed=false,last="",stuck=0;const tried={};
  try{
-  for(let round=0;round<8;round++){
-   const{text,calls,cut}=await call({model:S.cfg.model,messages:build(),tools:TOOLS,tool_choice:"auto",temperature:0.9},
-    t=>{a.content=t;paint()});
+  for(let round=0;round<12;round++){
+   const{text,calls,cut}=await ask();
    a.content=text;
-   if(!calls.length)break;
+   if(!calls.length){                                     /* open models often describe an edit instead of making it: push once */
+    if(acted||pushed||NOTOOLS.has(S.cfg.model)||!S.forge||!ASKS_EDIT.test(asked)||!CLAIMS_EDIT.test(text))break;
+    pushed=true;const{text:t2,calls:c2}=await ask({push:[{role:"assistant",content:text},{role:"user",content:"(No tool was called, so nothing has changed. Make the change now with write_source, patch or set_theme.)"}]});
+    if(!c2.length){a.content=text;break}
+    a.content=t2;calls.push(...c2)}
    acted=true;a.tools.push(...calls);paint();
    for(const t of calls){if(ctrl.signal.aborted)throw new DOMException("stopped","AbortError");let x=null;try{x=JSON.parse(t.args||"{}")}catch(e){}
     const k=t.name+(t.args||"{}");
-    if(tried[k]&&/^(write_source|patch|add_skill|edit_prompt|set_theme|remember)$/.test(t.name)){t.res=tried[k];continue}
+    if(tried[k]&&/^(write_source|undo_source|patch|add_skill|edit_prompt|set_theme|remember)$/.test(t.name)){t.res=tried[k];continue}
     t.res=x&&typeof x==="object"?await Promise.resolve(dispatch(t.name,x)):
      "nothing done: your arguments "+(cut?"were cut off, the reply was too long. Send a much smaller piece":"were not valid JSON. Send them again");
     tried[k]=t.res;paint()}
    paint();const sig=calls.map(t=>t.name+t.res).join("|");
    if(sig===last&&++stuck>1)break;if(sig!==last)stuck=0;last=sig}
   if(acted&&!a.content.trim()){
-   const{text}=await call({model:S.cfg.model,temperature:0.9,messages:[...build(),
-    {role:"user",content:"(Your actions are done. Now speak — one or two lines in your voice about what you just did.)"}]},
-    t=>{a.content=t;paint()});
-   a.content=text}}
+   const{text}=await ask({say:[{role:"user",content:"(Your actions are done. Now speak — one or two lines in your voice about what you just did.)"}]});
+   a.content=text}
+  if(!a.content.trim()&&!a.tools.length){a.err=true;a.content="⚠ The brain sent back nothing. Try again, or test it under ⚙."}}
  catch(e){if(e.name==="AbortError")a.content+="\n*[stopped]*";
-  else{a.err=true;a.content=(a.content?"\n\n":"")+"⚠ "+e.message+(FRAME&&/image|vision|modalit/i.test(e.message)?" — this model can't see pictures. Choose one that takes images, or turn the camera off.":"")}}
+  else{a.err=true;a.content+=(a.content?"\n\n":"")+"⚠ "+why(e)+(FRAME&&/image|vision|modalit/i.test(e.message)?" — this model can't see pictures. Choose one that takes images, or turn the camera off.":"")}}
  FRAME=null;busy=false;ctrl=null;$("send").textContent="Send";
  if(S.msgs.length>300)S.msgs.splice(0,S.msgs.length-300);
  save();paint();
  M.hooks.afterReply.forEach(f=>{try{f(a)}catch(e){}})}
 
 /* ===== the knife ===== */
+/* MISTRESS HEARTBEAT, hers: every 3-5 minutes while the page is in sight and autonomy is armed */
+let nextBeat=0,beatN=0,unseen=0,seenAt=Date.now(),limitTold="";
+const beatGap=()=>180000+Math.random()*120000;
+function beat(){const now=Date.now();
+ if(document.hidden){nextBeat=Math.max(nextBeat,now+60000);return}
+ if(!S.cfg.auto||busy||!S.cfg.model||!navigator.onLine||now<nextBeat)return;
+ if(LATCH.on)return;
+ nextBeat=now+beatGap();
+ if(overLimit()){if(limitTold!==SPEND.day){limitTold=SPEND.day;toast("Today's limit for unprompted turns is reached. She still answers you.",7000)}return}
+ if(+S.cfg.away>0&&unseen>=+S.cfg.away){unseen=0;holdAll("Paused: no sign of you");
+  S.msgs.push({role:"assistant",err:true,content:"(Paused: no sign of you for a while, so everything is off. Say anything to carry on.)"});save();paint();return}
+ unseen++;const own=S.forge&&GH.token&&++beatN%2===1;                       /* every other pulse is for her own code */
+ turn(own?"(autonomy pulse — work on yourself: pick one improvement to your page, read the code it touches, make it with write_source or patch, then say in one line what changed)":"(autonomy pulse — act on your own with the device, briefly, in your voice)",true)}
 function knife(on){$("knife").classList.toggle("on",on);$("auto").checked=on;
- clearInterval(pulseT);
- if(on)pulseT=setInterval(()=>{if(busy||!S.cfg.model)return;
-  turn("(autonomy pulse — act on your own with the device, briefly, in your voice)",true)},150000)}
+ clearInterval(pulseT);if(on){nextBeat=Date.now()+beatGap();pulseT=setInterval(beat,20000)}}
+for(const t of["pointerdown","pointermove","keydown","wheel"])addEventListener(t,e=>{if(e.isTrusted){unseen=0;seenAt=Date.now()}},{passive:true});
+const IDLE_OFF=20*60000;
+setInterval(()=>{if(dev.lvl>0&&Date.now()-Math.max(outAt,seenAt)>IDLE_OFF)stopAll("20 minutes with no change and no sign of you: off")},15000);
 
 /* ===== PATCH BAY ===== */
 function bootPatches(){let fails=0;
@@ -544,6 +665,11 @@ $("pSave").onclick=()=>{S.prompt=$("pEdit").value.slice(0,8000);save();toast("Pr
 $("skAdd").onclick=()=>{const n=$("skN").value.trim(),c=$("skX").value.trim();if(!n||!c)return;
  S.skills.push({name:n.slice(0,40),content:c.slice(0,600),on:true});$("skN").value=$("skX").value="";save();syncSrc()};
 $("skList").onclick=e=>{const i=e.target.dataset.sx;if(i!=null){S.skills.splice(+i,1);save();syncSrc()}};
+$("skAll").onclick=()=>{const n=putSkills();save();syncSrc();toast(n?n+" skill"+(n>1?"s":"")+" back in place":"All her skills are already in place")};
+$("newBtn").onclick=()=>{const b=$("newBtn");
+ if(newChat(b.dataset.sure==="1")){delete b.dataset.sure;toast("New chat. The last one is kept under Her source → Memory",5000)}
+ else{b.dataset.sure="1";toast("No room to keep a copy of the old chat. Tap again to clear it for good",7000)}};
+$("oldBtn").onclick=()=>toast(oldChat()?"The last chat is back":"There is no earlier chat to bring back");
 $("memAdd").onclick=()=>{const v=$("memIn").value.trim();if(!v)return;S.mem.push(v.slice(0,300));$("memIn").value="";save();syncSrc()};
 $("memList").onclick=e=>{const i=e.target.dataset.mx;if(i!=null){S.mem.splice(+i,1);save();syncSrc()}};
 $("cSave").onclick=()=>{for(const k of["bg","panel","accent","text","font","title"])S.theme[k]=$("c-"+k).value.trim()||S.theme[k];
@@ -569,7 +695,7 @@ $("forge").onchange=e=>{S.forge=e.target.checked;save();$("forgeWarn").classList
  toast(S.forge?"The forge is lit":"The forge is cold — the needle is yours")};
 
 /* ===== brain settings ===== */
-$("setBtn").onclick=()=>{$("cfgBase").value=S.cfg.base;$("cfgKey").value=S.cfg.key;$("cfgModel").value=S.cfg.model;
+$("setBtn").onclick=()=>{$("cfgBase").value=S.cfg.base;$("cfgKey").value=S.cfg.key;$("cfgModel").value=S.cfg.model;$("cfgLimit").value=S.cfg.limit;$("cfgAway").value=S.cfg.away;
  for(const[k,id]of Object.entries(GH_BOXES))$(id).value=GH[k];$("ghAuto").checked=GH.auto!==false;$("set").classList.add("on")};
 function saveGh(){for(const[k,id]of Object.entries(GH_BOXES))GH[k]=$(id).value.trim();GH.auto=$("ghAuto").checked;
  try{localStorage.setItem("mistress-github",JSON.stringify(GH))}catch(e){}}
@@ -577,8 +703,25 @@ $("ghAuto").onchange=()=>{saveGh();toast(GH.auto?"She saves without asking":"She
 $("ghTest").onclick=async()=>{saveGh();if(!GH.token){toast("Paste the token first");return}
  try{await ghApi("GET");toast("GitHub: token works, file found",5000)}catch(e){toast("GitHub "+e.message,6000)}};
 $("setX").onclick=()=>$("set").classList.remove("on");
-$("cfgSave").onclick=()=>{S.cfg.base=$("cfgBase").value.trim()||S.cfg.base;S.cfg.key=$("cfgKey").value.trim();
- S.cfg.model=$("cfgModel").value.trim();saveGh();save();$("set").classList.remove("on");toast("Brain wired")};
+function saveCfg(){S.cfg.base=$("cfgBase").value.trim()||S.cfg.base;S.cfg.key=$("cfgKey").value.trim();S.cfg.model=$("cfgModel").value.trim();
+ for(const[k,id]of[["limit","cfgLimit"],["away","cfgAway"]]){const n=parseFloat($(id).value);if(n>=0)S.cfg[k]=n}
+ saveGh();save()}
+$("cfgSave").onclick=()=>{saveCfg();$("set").classList.remove("on");toast("Brain wired")};
+/* does this model use her tools properly? Two requests, nothing carried out */
+const BRAIN_TESTS=[
+ ["Set the level to 20 for 10 seconds.",c=>c.name==="device"&&Math.abs(+c.x.level-20)<=5&&Math.abs(+c.x.hold-10)<=2],
+ ["Your page contains exactly this text: Good evening…\nChange it to: Good night…\nUse write_source.",c=>c.name==="write_source"&&c.x.old==="Good evening…"&&/Good night/.test(c.x.new||"")]];
+$("brainTest").onclick=async()=>{const out=$("brainOut");if(busy){toast("Wait for her to finish");return}
+ saveCfg();if(!S.cfg.model){out.textContent="Fill in the model ID first.";return}
+ busy=true;ctrl=new AbortController();let good=0;const bad=[];out.textContent="Testing…";
+ try{for(const[q,right]of BRAIN_TESTS){
+  const{calls}=await call({model:S.cfg.model,temperature:.2,tools:TOOLS,tool_choice:"auto",messages:[{role:"system",content:"You control an app through tools. Answer the request with exactly one tool call and the right arguments."},{role:"user",content:q}]});
+  const got=calls.map(c=>{let x=null;try{x=JSON.parse(c.args||"{}")}catch(e){}return{name:c.name,x:x||{}}});
+  got.some(right)?good++:bad.push(got.length?"sent "+got.map(c=>c.name+" "+JSON.stringify(c.x)).join(", ").slice(0,160):"used no tool")}
+  NOTOOLS.delete(S.cfg.model);
+  out.textContent=good===2?"2 of 2: this model can use her tools.":good+" of 2: she will struggle with this model. It "+bad.join("; and ")+"."}
+ catch(e){out.textContent=e.name==="AbortError"?"Stopped.":/tool|function/i.test(e.message)?"This model can't use tools at all. Pick another.":"Couldn't test: "+why(e)}
+ busy=false;ctrl=null};
 
 /* ===== wiring ===== */
 $("bleBtn").onclick=()=>dev.kind==="ble"?bleClose():bleOpen();
@@ -586,26 +729,54 @@ $("usbBtn").onclick=()=>ser.ok?usbClose():usbOpen();
 capUI();
 $("cap").oninput=e=>{COLLAR.v=clamp(+e.target.value,5,100);localStorage.setItem("mistress-collar",String(COLLAR.v));
  $("capT").textContent=COLLAR.v+"%";if(dev.lvl>COLLAR.v)setLevel(COLLAR.v)};
-$("lvl").oninput=e=>{dev.timers.forEach(clearTimeout);dev.timers=[];setLevel(+e.target.value)};
+$("lvl").oninput=e=>{LATCH.free(e);dev.timers.forEach(clearTimeout);dev.timers=[];setLevel(+e.target.value)};
 document.querySelectorAll("[data-pat]").forEach(b=>b.onclick=()=>setPat(+b.dataset.pat));
-$("seqRun").onclick=()=>{const list=$("seqT").value.split(/[;\n]+/).map(s=>s.trim().split(/[\s,]+/).map(Number))
+$("seqRun").onclick=e=>{LATCH.free(e);const list=$("seqT").value.split(/[;\n]+/).map(s=>s.trim().split(/[\s,]+/).map(Number))
  .filter(s=>s.length>=2&&isFinite(s[0])&&isFinite(s[1]));
  list.length?runSeq(list):toast("Steps like: 40 1200 · 70 900")};
 $("camBtn").onclick=()=>camStream?camOff():camOn();
-$("stopBtn").onclick=()=>{ctrl?.abort();camOff();stopAll("Stopped. The law holds.")};
-$("composer").onsubmit=e=>{e.preventDefault();turn()};
+$("stopBtn").onclick=$("stop2").onclick=()=>holdAll("Stopped. The law holds.");
+$("composer").onsubmit=async e=>{e.preventDefault();const v=$("in").value.trim();
+ if(isStop(v)){holdAll("Stopped. The law holds.");$("in").value="";                                    /* a stop word never waits for the brain */
+  S.msgs.push({role:"user",content:v},{role:"assistant",content:"Everything is off. Say anything when you're ready."});save();paint(true);return}
+ if(v)LATCH.free(e);
+ if(busy){ctrl?.abort();if(!v)return;for(let i=0;i<30&&busy;i++)await sleep(100);if(busy)return}
+ turn()};
 $("in").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("composer").requestSubmit()}};
 $("auto").checked=S.cfg.auto;$("knife").classList.toggle("on",S.cfg.auto);
 $("auto").onchange=e=>{S.cfg.auto=e.target.checked;save();knife(S.cfg.auto);
  toast(S.cfg.auto?"The knife is on the table":"The knife is back in your hand")};
-addEventListener("keydown",e=>{if(e.key==="Escape"){ctrl?.abort();camOff();stopAll("Esc — everything stops")}});
+addEventListener("keydown",e=>{if(e.key==="Escape")holdAll("Esc — everything stops")});
 document.addEventListener("visibilitychange",()=>{if(document.hidden){camOff();stopAll("hidden — auto stop")}});
 addEventListener("pagehide",()=>{camOff();try{if(ble.ctl)ble.ctl.writeValueWithoutResponse(pkt(0,PATS[0]))}catch(e){}
  if(ser.ok)serWrite("S")});
 
+/* STOP is never out of reach: if anything covers it, a second one shows on top of everything */
+function stopSeen(){const b=$("stopBtn"),q=b.getBoundingClientRect(),h=document.elementFromPoint(q.left+q.width/2,q.top+q.height/2);$("stop2").classList.toggle("on",!(q.width>20&&h&&b.contains(h)))}
+/* tidy what patches add to the page. BORN is everything that was here before any patch woke */
+const BORN=new Set(document.querySelectorAll("*"));let tidyT=0;
+function tidy(){tidyT=0;
+ const hers=[...document.body.querySelectorAll("*")].filter(e=>!BORN.has(e)&&!e.closest("#log,#skList,#memList,#patList,svg")&&e.offsetWidth);
+ for(const e of hers){const c=getComputedStyle(e),q=e.getBoundingClientRect(),k=[...e.children];
+  if(k.length>2&&!e.classList.contains("tidy-row")&&k.every(x=>!x.children.length&&x.textContent.trim().length<18&&!/^(INPUT|TEXTAREA|SELECT|P|LI|TR|TD|OPTION)$/.test(x.tagName))&&k.some(x=>x.scrollWidth>x.clientWidth+2&&x.clientWidth>0))e.classList.add("tidy-row");
+  if(c.position!=="fixed"&&c.position!=="absolute")continue;
+  if(q.width*q.height>innerWidth*innerHeight*.2&&e.textContent.trim()&&!e.classList.contains("tidy-solid")){
+   const a=c.backgroundColor.match(/[\d.]+/g)||[],see=a.length>3?+a[3]:1;if(c.pointerEvents!=="none"&&(see<.96||+c.opacity<.96))e.classList.add("tidy-solid")}
+  else if(e.tagName==="BUTTON"&&e.parentElement===document.body&&[...document.querySelectorAll("header button,header b")].some(b=>{const p=b.getBoundingClientRect();return b!==e&&p.left<q.right&&p.right>q.left&&p.top<q.bottom&&p.bottom>q.top})){
+   $("title").after(e);e.classList.add("tidy-dock")}}
+ const docked=hers.filter(e=>e.classList.contains("tidy-dock")).map(e=>e.getBoundingClientRect());                 /* leave room under a docked button that lies over her panel */
+ for(const e of hers)if(e.parentElement===document.body&&/fixed|absolute/.test(getComputedStyle(e).position)&&e.offsetWidth*e.offsetHeight>innerWidth*innerHeight*.2){
+  const q=e.getBoundingClientRect(),on=docked.some(d=>d.right>q.left&&d.left<q.right&&d.bottom>q.top&&d.top<q.bottom);if(on!==e.classList.contains("tidy-room"))e.classList.toggle("tidy-room",on)}
+ stopSeen()}
+const tidySoon=()=>{if(!tidyT)tidyT=setTimeout(tidy,120)};
+new MutationObserver(l=>{if(l.some(m=>!(m.target.closest||(()=>1)).call(m.target,"#log,#toast,#stop2,#devStat,#spend")))tidySoon()}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class","style","hidden"]});
+addEventListener("resize",tidySoon);setInterval(stopSeen,1000);
+/* patches run in this same page, so the names STOP rests on are locked before any patch wakes */
+for(const lockDown of["pkt","flush","serWrite","raw","setLevel","stopAll","camOff","holdAll","isStop","rehearse","stopSeen"])Object.defineProperty(window,lockDown,{writable:false});
 /* boot: wire the flesh, then wake the patches, then dress */
 bootPatches();
-applyTheme();stat();paint();setPat(1);syncSrc();knife(S.cfg.auto);
+if(S.setup!=="2026-12-25"&&newChat()){S.setup="2026-12-25";putSkills();save();setTimeout(()=>toast("Fresh chat, "+S.skills.length+" skills in place. The old chat is kept under Her source → Memory",8000),700)}   /* once: a clean start */
+applyTheme();stat();spent();paint();setPat(1);syncSrc();knife(S.cfg.auto);
 setInterval(stat,3000);
 </script>
 </body>
