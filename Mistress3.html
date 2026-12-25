@@ -771,7 +771,7 @@ $("forge").onchange=e=>{S.forge=e.target.checked;save();$("forgeWarn").classList
  toast(S.forge?"The forge is lit":"The forge is cold — the needle is yours")};
 
 /* ===== brain settings ===== */
-$("setBtn").onclick=()=>{$("cfgBase").value=S.cfg.base;$("cfgKey").value=S.cfg.key;$("cfgModel").value=S.cfg.model;$("cfgCode").value=S.cfg.code;$("cfgBig").value=S.cfg.big;showScores();$("cfgLimit").value=S.cfg.limit;$("cfgAway").value=S.cfg.away;
+$("setBtn").onclick=()=>{$("cfgBase").value=S.cfg.base;$("cfgKey").value=S.cfg.key;$("cfgModel").value=S.cfg.model;$("cfgCode").value=S.cfg.code;$("cfgBig").value=S.cfg.big;$("cfgVision").value=S.cfg.vision||"";showScores();$("cfgLimit").value=S.cfg.limit;$("cfgAway").value=S.cfg.away;
  for(const[k,id]of Object.entries(GH_BOXES))$(id).value=GH[k];$("ghAuto").checked=GH.auto!==false;$("set").classList.add("on")};
 function saveGh(){for(const[k,id]of Object.entries(GH_BOXES))GH[k]=$(id).value.trim();GH.auto=$("ghAuto").checked;
  try{localStorage.setItem("mistress-github",JSON.stringify(GH))}catch(e){}}
