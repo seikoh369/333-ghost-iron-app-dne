@@ -673,7 +673,8 @@ setInterval(()=>{if(dev.lvl>0&&Date.now()-Math.max(outAt,seenAt)>IDLE_OFF)stopAl
 function bootPatches(){let fails=0;
  for(const[nm,p]of Object.entries(S.patches)){
   if(p.on===false)continue;
-  try{new Function("M",p.code)(M)}catch(e){p.broken=String(e.message||e);fails++}}
+  try{new Function("M",p.code)(M);delete p.broken}
+  catch(e){p.broken=String(e.message||e);fails++}}
  if(fails){save();setTimeout(()=>toast(fails+" patch"+(fails>1?"es":"")+" failed at boot — quarantined in the patch bay",6000),600)}}
 function exportBody(){
  let html=BOOT_HTML.replace(/<script type="application\/json" id="baked-patches">[\s\S]*?<\/script>/,"");
