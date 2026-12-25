@@ -65,6 +65,12 @@ body.held #held{display:block}
 .tidy-room{padding-top:60px!important}
 .tidy-dock{position:relative!important;inset:auto!important;transform:none!important;margin:0!important;z-index:2147483000!important;background:var(--bg)!important}
 #toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:#1a1119;border:1px solid var(--accent);border-radius:999px;padding:8px 16px;display:none;z-index:50}
+/* Compact identity: a small seal, never a portrait card. */
+.brand{display:flex;align-items:center;gap:8px;min-width:0}
+.avatar,.avatar svg{display:block;width:32px;height:32px;flex:0 0 32px}
+.brand-copy{display:flex;flex-direction:column;line-height:1.1}
+.brand-copy small{font:8px/1.4 system-ui,sans-serif;letter-spacing:.17em;color:#bca4b5;margin-top:3px}
+@media(max-width:600px){.avatar,.avatar svg{width:28px;height:28px;flex-basis:28px}.brand-copy small{display:none}}
 </style>
 </head>
 <body>
