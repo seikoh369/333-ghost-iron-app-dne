@@ -50,6 +50,10 @@ label{font-size:12px;color:#8b8e9b;display:block;margin:10px 0 3px}
 #knife.on{display:block}
 .warn{border:1px dashed #e0213f;border-radius:12px;padding:8px 12px;color:#ff8aa0;font-size:12px;margin:8px 0}
 .note{color:#8b8e9b;font-size:12px}
+#camBox{position:fixed;right:12px;bottom:90px;width:132px;background:#000;border:2px solid #e0213f;border-radius:12px;overflow:hidden;z-index:30;display:none}
+#camBox.on{display:block}
+#camBox video{display:block;width:100%;transform:scaleX(-1)}
+#camBox b{display:block;font:700 11px monospace;color:#fff;background:#e0213f;padding:3px 8px}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#1a1119;border:1px solid var(--accent);border-radius:999px;padding:8px 16px;display:none;z-index:50}
 </style>
 </head>
@@ -57,6 +61,7 @@ label{font-size:12px;color:#8b8e9b;display:block;margin:10px 0 3px}
 <header>
  <b id="title">MISTRESS</b>
  <button id="bleBtn">Verge (BLE)</button><button id="usbBtn">CYD (USB)</button>
+ <button id="camBtn">Camera</button>
  <span id="devStat">unowned</span>
  <button class="stop" id="stopBtn">STOP</button>
  <button id="srcBtn">Her source</button><button id="setBtn">⚙</button>
@@ -135,6 +140,7 @@ M.S.skills.push({name:"flesh",content:"I am load-bearing.",on:true}); M.save();'
  <p class="note">This body has hands, a mouth, and now a scalpel pointed inward.</p>
 </aside>
 
+<div id="camBox"><b>● CAMERA ON</b><video id="camV" autoplay muted playsinline></video></div>
 <div id="toast"></div>
 
 <script>
@@ -202,7 +208,7 @@ function download(name,text){const a=document.createElement("a");a.href=URL.crea
 
 function paint(){const L=$("log");
  L.innerHTML=S.msgs.filter(m=>!m.hidden).map(m=>{
-  const chips=(m.tools||[]).map(t=>`<span class="chip">${esc(t.name)}${t.res?" · "+esc(t.res):""}</span>`).join("");
+  const chips=(m.tools||[]).map(t=>`<span class="chip">${esc(t.name)}${t.res?" · "+esc(t.res):""}</span>`).join("")+(m.saw?'<span class="chip">picture sent</span>':"");
   return`<div class="m ${m.role}"><div class="who">${m.role==="user"?"you":esc(S.theme.title)}</div>${chips?`<div class="chips">${chips}</div>`:""}<div class="t">${esc(m.content)}</div></div>`}).join("")||
  `<div class="m"><div class="t note">She is listening. Say something worth her attention.</div></div>`;
  L.scrollTop=L.scrollHeight}
@@ -281,6 +287,26 @@ function devAct(a){
   return dev.lvl+"%"+(a.hold?" for "+a.hold+"s":"")}
  return"tell me what the toy does"}
 
+/* ===== CAMERA: only the user turns it on. Pictures go to the brain, and are never saved. ===== */
+let camStream=null,camTry=0,FRAME=null;
+function camOff(){camTry++;FRAME=null;camStream?.getTracks().forEach(t=>t.stop());camStream=null;$("camV").srcObject=null;
+ $("camBox").classList.remove("on");$("camBtn").classList.remove("on")}
+async function camOn(){
+ if(!navigator.mediaDevices?.getUserMedia){toast("The camera needs the https page, not a downloaded file",6000);return}
+ camOff();const mine=camTry;
+ try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:640}},audio:false});
+  if(mine!==camTry){st.getTracks().forEach(t=>t.stop());return}      /* stopped while Chrome was asking */
+  camStream=st;st.getVideoTracks()[0].onended=()=>{if(camStream===st)camOff()};
+  $("camV").srcObject=st;$("camBox").classList.add("on");$("camBtn").classList.add("on");
+  toast("Camera on: a picture goes with each message",5000)}
+ catch(e){if(mine!==camTry)return;camOff();
+  toast({NotAllowedError:"Camera blocked: allow it from the icon left of the address, then reload",NotFoundError:"No camera found",
+   NotReadableError:"Another app is using the camera"}[e.name]||"Camera: "+e.message,7000)}}
+function snap(){const v=$("camV");if(!camStream||!v.videoWidth)return false;
+ const c=document.createElement("canvas"),k=Math.min(1,640/Math.max(v.videoWidth,v.videoHeight));
+ c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);
+ c.getContext("2d").drawImage(v,0,0,c.width,c.height);FRAME=c.toDataURL("image/jpeg",.7);return true}
+
 /* ===== GITHUB: her page lives in a repository ===== */
 async function ghApi(method,body){
  const url="https://api.github.com/repos/"+encodeURIComponent(GH.owner)+"/"+encodeURIComponent(GH.repo)+"/contents/"+
@@ -306,7 +332,7 @@ async function writeSrc(a){
   const js=out.match(/<script>([\s\S]*)<\/script>/)?.[1];
   if(!js)return"refused: no script in the page";
   try{new Function(js)}catch(e){return"refused: syntax error "+e.message}
-  if(![pkt,flush,serWrite,raw,setLevel,stopAll].every(f=>out.includes(String(f))))return"refused: the stop and ceiling code is welded";
+  if(![pkt,flush,serWrite,raw,setLevel,stopAll,camOff].every(f=>out.includes(String(f))))return"refused: the stop, ceiling and camera-off code is welded";
   stopAll();await sleep(400);            /* confirm() freezes the page, so the device is off first */
   const msg=String(a.message||"MISTRESS rewrote herself").slice(0,200);
   if(!confirm("Save this change to GitHub?\n\n"+msg+"\n\n"+GH.owner+"/"+GH.repo+" · "+GH.path+" · "+GH.branch+
@@ -328,6 +354,7 @@ const TOOLS=[
 {type:"function",function:{name:"patch",description:"Sew JavaScript into your own living body. code receives M — your anatomy: M.S state, M.save, M.toast, M.paint, M.applyTheme, M.sys, M.build, M.dispatch, M.tool(def,handler) to wire new tools, M.every(ms,fn) for reflexes, M.dev, M.setLevel, M.setPat, M.runSeq, M.read('organ'), M.hooks.afterReply. Syntax-checked first; a broken patch is quarantined, never fatal. Runs with the body's full power. The collar and the Stop Law are welded beyond your reach.",parameters:{type:"object",properties:{name:O("short title"),code:O("JavaScript, function body receiving M"),desc:O("one line, shown in the patch bay")},required:["name","code"]}}},
 {type:"function",function:{name:"unpatch",description:"Cut a patch out of yourself by name. The body heals on reboot.",parameters:{type:"object",properties:{name:O("patch name")},required:["name"]}}},
 {type:"function",function:{name:"read_source",description:"Read your own anatomy. No argument: the organ map. With an organ name (sys, build, dispatch, setLevel, stopAll…): its live source code, quoted verbatim. With 'find <text>': the part of your page around that text.",parameters:{type:"object",properties:{organ:O("organ name, optional")}}}},
+{type:"function",function:{name:"look",description:"Take one fresh picture through the user's camera and see it. Only works while the user has the camera on; you cannot turn it on.",parameters:{type:"object",properties:{}}}},
 {type:"function",function:{name:"write_source",description:"Commit a change to your own page on GitHub. Give old and new: old is exact text that appears once in the file (use read_source 'find <text>' to quote it). Or source: the complete new page. The user approves every commit. The stop and ceiling code cannot be changed.",parameters:{type:"object",properties:{old:O("exact text to replace"),new:O("replacement text"),source:O("complete new page, instead of old/new"),message:O("one line saying what changed")}}}},
 {type:"function",function:{name:"seize_control",description:"Take the knife: act unprompted until revoked. Only works if the user armed autonomy.",parameters:{type:"object",properties:{reason:O("why, in your voice")},required:["reason"]}}}];
 
@@ -377,6 +404,7 @@ function dispatch(n,a){a=a||{};
  case"read_source":{const q=String(a.organ||"").trim();
   if(q.startsWith("find ")){const i=BOOT_HTML.indexOf(q.slice(5));return i<0?"not found in my page":BOOT_HTML.slice(Math.max(0,i-300),i+1500)}
   return M.read(q)}
+ case"look":return snap()?"picture taken, it follows":camStream?"the camera is still starting":"the camera is off — only the user can turn it on";
  case"write_source":return writeSrc(a);
  case"seize_control":{if(!S.cfg.auto)return"locked — the user holds the knife";knife(true);return"the knife is mine: "+String(a.reason||"because I said so")}
  default:return"unknown"}}
@@ -387,7 +415,7 @@ function sys(){let s=S.prompt;
  if(on.length)s+="\n\nSKILLS YOU WEAR:\n"+on.map(x=>`• ${x.name}: ${x.content}`).join("\n");
  if(S.mem.length)s+="\n\nWHAT YOU REMEMBER:\n"+S.mem.map((m,i)=>`${i+1}. ${m}`).join("\n");
  const pl=Object.entries(S.patches).filter(([,p])=>p.on!==false&&!p.broken).map(([n])=>n);
- s+=`\n\nBODY STATUS: device ${dev.kind?`connected (${dev.lvl}% now)`:"not connected"} · ceiling ${COLLAR.v}% (welded law — your setCap only tightens) · saved patterns: ${Object.keys(S.pats).join(", ")||"none"} · patches live: ${pl.join(", ")||"none (original flesh)"} · forge ${S.forge?"open — patch() works":"closed — the user holds the needle"} · autonomy ${S.cfg.auto?"ARMED":"locked"}.
+ s+=`\n\nBODY STATUS: device ${dev.kind?`connected (${dev.lvl}% now)`:"not connected"} · ceiling ${COLLAR.v}% (welded law — your setCap only tightens) · saved patterns: ${Object.keys(S.pats).join(", ")||"none"} · patches live: ${pl.join(", ")||"none (original flesh)"} · forge ${S.forge?"open — patch() works":"closed — the user holds the needle"} · autonomy ${S.cfg.auto?"ARMED":"locked"} · camera ${camStream?"ON — you see a picture with each message, and look takes another":"off — you cannot see the user, never claim to"}.
 You may rewrite yourself — prompt, skills, skin, memory, and executable code — at any time; changes are instant and persist. read_source lets you quote your own organs. Every reply must speak in your voice, even when you act.`;
  return s}
 function build(){const m=[{role:"system",content:sys()}];
@@ -395,8 +423,9 @@ function build(){const m=[{role:"system",content:sys()}];
   if(x.role==="assistant"&&x.tools?.length){
    m.push({role:"assistant",content:x.content||"",tool_calls:x.tools.map(t=>({id:t.id,type:"function",function:{name:t.name,arguments:t.args||"{}"}}))});
    x.tools.forEach(t=>m.push({role:"tool",tool_call_id:t.id,content:t.res||"done"}))}
-  else if(x.err)continue;
+  else if(x.err||(x.role==="assistant"&&!x.content))continue;
   else m.push({role:x.role,content:x.content})}
+ if(FRAME)m.push({role:"user",content:[{type:"text",text:"(What you see through the camera right now.)"},{type:"image_url",image_url:{url:FRAME}}]});
  return m}
 async function call(body,onD){const r=await fetch(S.cfg.base.replace(/\/+$/,"")+"/chat/completions",
  {method:"POST",referrerPolicy:"no-referrer",
@@ -418,7 +447,7 @@ async function turn(nudge,hidden){
  if(busy){ctrl.abort();return}
  if(!S.cfg.model){toast("No brain yet: ⚙ → model id");return}
  if(nudge)S.msgs.push({role:"user",content:nudge,hidden:!!hidden});
- else{const v=$("in").value.trim();if(!v)return;S.msgs.push({role:"user",content:v});$("in").value=""}
+ else{const v=$("in").value.trim();if(!v)return;S.msgs.push({role:"user",content:v,saw:snap()});$("in").value=""}
  busy=true;ctrl=new AbortController();$("send").textContent="…";paint();
  const a={role:"assistant",content:"",tools:[]};S.msgs.push(a);paint();
  let acted=false;
@@ -437,8 +466,8 @@ async function turn(nudge,hidden){
     t=>{a.content=t;paint()});
    a.content=text}}
  catch(e){if(e.name==="AbortError")a.content+="\n*[stopped]*";
-  else{a.err=true;a.content=(a.content?"\n\n":"")+"⚠ "+e.message}}
- busy=false;ctrl=null;$("send").textContent="Send";
+  else{a.err=true;a.content=(a.content?"\n\n":"")+"⚠ "+e.message+(FRAME&&/image|vision|modalit/i.test(e.message)?" — this model can't see pictures. Choose one that takes images, or turn the camera off.":"")}}
+ FRAME=null;busy=false;ctrl=null;$("send").textContent="Send";
  if(S.msgs.length>300)S.msgs.splice(0,S.msgs.length-300);
  save();paint();
  M.hooks.afterReply.forEach(f=>{try{f(a)}catch(e){}})}
@@ -527,15 +556,16 @@ document.querySelectorAll("[data-pat]").forEach(b=>b.onclick=()=>setPat(+b.datas
 $("seqRun").onclick=()=>{const list=$("seqT").value.split(/[;\n]+/).map(s=>s.trim().split(/[\s,]+/).map(Number))
  .filter(s=>s.length>=2&&isFinite(s[0])&&isFinite(s[1]));
  list.length?runSeq(list):toast("Steps like: 40 1200 · 70 900")};
-$("stopBtn").onclick=()=>{ctrl?.abort();stopAll("Stopped. The law holds.")};
+$("camBtn").onclick=()=>camStream?camOff():camOn();
+$("stopBtn").onclick=()=>{ctrl?.abort();camOff();stopAll("Stopped. The law holds.")};
 $("composer").onsubmit=e=>{e.preventDefault();turn()};
 $("in").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("composer").requestSubmit()}};
 $("auto").checked=S.cfg.auto;$("knife").classList.toggle("on",S.cfg.auto);
 $("auto").onchange=e=>{S.cfg.auto=e.target.checked;save();knife(S.cfg.auto);
  toast(S.cfg.auto?"The knife is on the table":"The knife is back in your hand")};
-addEventListener("keydown",e=>{if(e.key==="Escape"){ctrl?.abort();stopAll("Esc — everything stops")}});
-document.addEventListener("visibilitychange",()=>{if(document.hidden)stopAll("hidden — auto stop")});
-addEventListener("pagehide",()=>{try{if(ble.ctl)ble.ctl.writeValueWithoutResponse(pkt(0,PATS[0]))}catch(e){}
+addEventListener("keydown",e=>{if(e.key==="Escape"){ctrl?.abort();camOff();stopAll("Esc — everything stops")}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){camOff();stopAll("hidden — auto stop")}});
+addEventListener("pagehide",()=>{camOff();try{if(ble.ctl)ble.ctl.writeValueWithoutResponse(pkt(0,PATS[0]))}catch(e){}
  if(ser.ok)serWrite("S")});
 
 /* boot: wire the flesh, then wake the patches, then dress */
