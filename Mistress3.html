@@ -238,7 +238,7 @@ const DEF={theme:{bg:"#050507",panel:"#16161d",accent:"#ff5a36",text:"#ececf1",f
  prompt:PERSONA,
  skills:CORE_SKILLS,
  mem:[],msgs:[],pats:{},patches:{},forge:true,
- cfg:{base:"https://openrouter.ai/api/v1",key:"",model:"",code:"",big:"",auto:false,limit:1,away:3}};
+ cfg:{base:"https://openrouter.ai/api/v1",key:"",model:"",code:"",big:"",vision:"",auto:false,limit:1,away:3}};
 let S;{
  let stored=null;try{stored=JSON.parse(localStorage.getItem("mistress-body")||"null")}catch(e){}
  S=Object.assign(structuredClone(DEF),stored||{});
