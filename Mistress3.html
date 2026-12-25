@@ -535,6 +535,7 @@ function dispatch(n,a){a=a||{};
  case"look":return snap()?"picture taken, it follows":camStream?"the camera is still starting":"the camera is off — only the user can turn it on";
  case"write_source":return writeSrc(a);
  case"undo_source":return undoSrc();
+ case"body_health":return bodyHealth();
  case"seize_control":{if(!S.cfg.auto)return"locked — the user holds the knife";knife(true);return"the knife is mine: "+String(a.reason||"because I said so")}
  default:return"unknown"}}
 
