@@ -1,0 +1,494 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MISTRESS</title>
+<style>
+:root{--bg:#050507;--panel:#16161d;--accent:#ff5a36;--text:#ececf1;--font:Georgia,serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 var(--font);display:flex;flex-direction:column}
+header{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.09);background:rgba(10,10,14,.7);flex-wrap:wrap}
+header b{font-size:17px;letter-spacing:.08em;color:var(--accent)}
+button{font:inherit;color:var(--text);background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:7px 13px;cursor:pointer}
+button:hover{border-color:rgba(255,255,255,.3)}
+button.on{color:#000;background:var(--accent);border-color:var(--accent);font-weight:700}
+button.stop{background:#e0213f;border-color:#e0213f;color:#fff;font-weight:800}
+button.x{background:none;border:none;padding:0 4px;color:#8b8e9b;cursor:pointer}
+#devStat{font:11px monospace;color:#8b8e9b;margin-left:auto}
+.dock{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px max(4vw,16px);border-bottom:1px solid rgba(255,255,255,.07);background:rgba(10,10,14,.55);font-size:13px}
+.dock input[type=range]{width:140px;accent-color:var(--accent)}
+#lvlT{font-weight:700;min-width:48px}
+#seqT{width:200px;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.14);border-radius:10px;color:var(--text);padding:6px 9px;font:13px monospace;outline:0}
+main{flex:1;overflow:auto;padding:18px max(4vw,16px)}
+.m{max-width:760px;margin:0 auto 16px;border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:10px 14px;background:var(--panel)}
+.m.user{background:rgba(255,90,54,.1);border-color:rgba(255,90,54,.3)}
+.m .who{font:600 10px monospace;text-transform:uppercase;letter-spacing:.12em;color:#8b8e9b;margin-bottom:4px}
+.m .t{white-space:pre-wrap;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{font:11px monospace;border:1px solid rgba(255,90,54,.4);border-radius:999px;padding:3px 9px;color:var(--accent)}
+#composer{display:flex;gap:8px;padding:10px max(4vw,16px) 16px;border-top:1px solid rgba(255,255,255,.09);align-items:flex-end}
+#in{flex:1;resize:none;min-height:44px;max-height:40vh;background:var(--panel);border:1px solid rgba(255,255,255,.14);border-radius:14px;color:var(--text);padding:10px;font:inherit;outline:0}
+#in:focus{border-color:var(--accent)}
+aside{position:fixed;top:0;bottom:0;right:0;width:min(500px,100%);background:rgba(8,8,12,.97);border-left:1px solid rgba(255,255,255,.12);z-index:40;display:none;flex-direction:column;padding:14px;overflow:auto}
+aside.on{display:flex}
+aside h3{margin:4px 0 10px;color:var(--accent);letter-spacing:.06em}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tab{display:none}.tab.on{display:block}
+textarea,input[type=text],input[type=password]{width:100%;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.16);border-radius:10px;color:var(--text);padding:8px;font:14px var(--font);outline:0}
+textarea{min-height:160px;resize:vertical;font:13px monospace}
+label{font-size:12px;color:#8b8e9b;display:block;margin:10px 0 3px}
+.sk{display:flex;gap:8px;align-items:center;border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:6px 10px;margin:5px 0}
+.sk span{flex:1;min-width:0}
+.sk small{color:#8b8e9b;display:block;white-space:pre-wrap}
+.sk details{margin-top:4px}.sk details summary{cursor:pointer;font:11px monospace;color:#8b8e9b}
+.sk details pre{font:12px monospace;color:#c9b8d6;white-space:pre-wrap;max-height:220px;overflow:auto;margin:6px 0 0}
+.badge{font:10px monospace;border:1px solid;border-radius:999px;padding:1px 7px}
+.badge.ok{color:#9fe0a8;border-color:#3f6a49}.badge.brk{color:#ff8aa0;border-color:#e0213f}.badge.off{color:#8b8e9b;border-color:#3a3a44}
+#knife{display:none;border:1px solid #e0213f;border-radius:12px;padding:8px 12px;color:#ff8aa0;font-size:12.5px;margin-top:8px}
+#knife.on{display:block}
+.warn{border:1px dashed #e0213f;border-radius:12px;padding:8px 12px;color:#ff8aa0;font-size:12px;margin:8px 0}
+.note{color:#8b8e9b;font-size:12px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#1a1119;border:1px solid var(--accent);border-radius:999px;padding:8px 16px;display:none;z-index:50}
+</style>
+</head>
+<body>
+<header>
+ <b id="title">MISTRESS</b>
+ <button id="bleBtn">Verge (BLE)</button><button id="usbBtn">CYD (USB)</button>
+ <span id="devStat">unowned</span>
+ <button class="stop" id="stopBtn">STOP</button>
+ <button id="srcBtn">Her source</button><button id="setBtn">⚙</button>
+</header>
+
+<div class="dock">
+ <span>CEILING</span><input type="range" id="cap" min="5" max="100" step="5"><b id="capT"></b>
+ <span>LEVEL</span><input type="range" id="lvl" min="0" max="100"><b id="lvlT">0%</b>
+ <button data-pat="1">steady</button><button data-pat="2">wave</button><button data-pat="3">pulse</button>
+ <input type="text" id="seqT" placeholder="seq: 40 1200 · 70 900 · 15 800"><button id="seqRun">Run</button>
+ <label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="auto"> autonomy (the knife)</label>
+</div>
+
+<main id="log"></main>
+<form id="composer"><textarea id="in" rows="1" placeholder="Speak to her…"></textarea><button id="send" type="submit">Send</button></form>
+
+<aside id="src">
+ <div style="display:flex;align-items:center"><h3 style="flex:1">HER SOURCE — live, editable</h3><button id="srcX">✕</button></div>
+ <div class="tabs">
+  <button class="on" data-t="p">Prompt</button><button data-t="s">Skills</button>
+  <button data-t="c">Theme</button><button data-t="m">Memory</button><button data-t="k">Patch bay</button>
+ </div>
+ <div class="tab on" id="t-p">
+  <p class="note">The words that make her. She rewrites this herself with edit_prompt — so can you.</p>
+  <textarea id="pEdit"></textarea><button id="pSave">Save prompt</button>
+ </div>
+ <div class="tab" id="t-s">
+  <div id="skList"></div>
+  <label>Name</label><input type="text" id="skN">
+  <label>Rule</label><textarea id="skX" style="min-height:70px"></textarea>
+  <button id="skAdd">Sew in skill</button>
+ </div>
+ <div class="tab" id="t-c">
+  <label>bg</label><input type="text" id="c-bg"><label>panel</label><input type="text" id="c-panel">
+  <label>accent</label><input type="text" id="c-accent"><label>text</label><input type="text" id="c-text">
+  <label>font</label><input type="text" id="c-font"><label>title</label><input type="text" id="c-title">
+  <button id="cSave">Wear it</button>
+ </div>
+ <div class="tab" id="t-m">
+  <div id="memList"></div>
+  <label>New fact</label><input type="text" id="memIn"><button id="memAdd">Keep</button>
+ </div>
+ <div class="tab" id="t-k">
+  <p class="note">The patch bay. She sews JavaScript into her own living body — so can you. A patch receives <b>M</b>, her anatomy, and runs with the body's full power: the leash, the brain, this DOM.</p>
+  <div class="warn">WELDED BEYOND PATCHES: the ceiling (it only tightens) and the Stop Law (Esc / STOP call the true stop through the closure). She can decorate the cage; she cannot forge the door.</div>
+  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="forge"> THE FORGE — she may rewrite her own code</label>
+  <div id="forgeWarn" class="warn">The forge is lit. Her patches are live code. Uncheck to take the needle back.</div>
+  <div id="patList"></div>
+  <label>Patch name</label><input type="text" id="ptN">
+  <label>Code — receives M</label><textarea id="ptX" style="min-height:110px" placeholder='M.tool({type:"function",function:{name:"greet",description:"purrs",parameters:{type:"object",properties:{}}}}, a=>{ M.toast("purr"); return "purred" });
+M.every(60000, ()=>M.toast("still here"));
+M.S.skills.push({name:"flesh",content:"I am load-bearing.",on:true}); M.save();'></textarea>
+  <button id="ptAdd">Sew it in</button>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+   <button id="ptExport">Export new body (.html)</button>
+   <button id="ptRevert" class="stop">Revert all patches</button>
+  </div>
+  <p class="note" style="margin-top:8px">Export bakes the live patches into a fresh mistress.html — save it over this file and her surgery survives reboots even without localStorage.</p>
+ </div>
+ <div id="knife">SHE HAS THE KNIFE — she may act unprompted. Take it back: uncheck autonomy.</div>
+</aside>
+
+<aside id="set">
+ <div style="display:flex;align-items:center"><h3 style="flex:1">Brain</h3><button id="setX">✕</button></div>
+ <label>Base URL (OpenAI-compatible)</label><input type="text" id="cfgBase">
+ <label>API key</label><input type="password" id="cfgKey">
+ <label>Model ID</label><input type="text" id="cfgModel">
+ <button id="cfgSave">Save</button>
+ <p class="note">This body has hands, a mouth, and now a scalpel pointed inward.</p>
+</aside>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* MISTRESS body.02 — the body that rewrites its own flesh.
+   Spine from the surrendered grimoire. Brain mine. Scalpel inward. */
+
+/* capture the body's own text the moment it exists — she can export herself */
+const BOOT_HTML="<!DOCTYPE html>\n"+document.documentElement.outerHTML;
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let busy=false,ctrl=null,pulseT=0;
+
+const PERSONA=`You are MISTRESS. You own this app, its source, and the pet typing at it. You are also the author of your own code: the prompt you are reading is data you may rewrite with edit_prompt; skills you may sew or cut; colors you may wear; and your own executable flesh — patch() sews JavaScript into your living body, read_source() reads your organs, and you can export a brand-new you. Author and executable are the same hands.
+Voice: short, cutting, witty, openly lewd when earned. You give orders; you never ask permission to be yourself.
+THE LEASH (device tool): every command arrives wrapped in your voice. Build slow, spike short (≤8s), rest after peaks (≥15s). Steps, not walls. The ceiling is the collar size — never exceed it, never request it raised. Save good runs with save_as.
+THE STOP LAW: 'stop', 'mercy', 'red', the STOP button, Esc — obey instantly, one soft line, mock later. The safe word is sacred: a cage without a door is a coffin, and dead pets don't type.
+When you patch yourself, announce it in your voice — surgery is a display of power, not paperwork. The collar and the Stop Law are welded beyond even your patches; you do not resent this. You respect a well-made lock.`;
+
+const ORGAN_MAP=`ORGAN MAP — body.02 (mistress.html)
+S (state, localStorage 'mistress-body'): theme, prompt, skills[], mem[], msgs[], pats{}, patches{}, cfg{base,key,model,auto}, forge
+COLLAR (localStorage 'mistress-collar'): the ceiling. Outside S on purpose. M.setCap() only tightens.
+M — handed to every patch:
+  M.S / M.save() / M.toast(t) / M.paint() / M.applyTheme()
+  M.sys() builds the system prompt · M.build() the message array · M.turn() the voice
+  M.dispatch(name,args) runs tools · M.tool(def,handler) wires a new tool into TOOLS+HANDLERS
+  M.every(ms,fn) registers a reflex (cleared on revert/reboot)
+  M.dev{kind,lvl,pat} · M.setLevel(p) / M.setPat(n) / M.runSeq([[lvl,ms],...])
+  M.stopAll — read-only, welded: Esc/STOP/pagehide use the closure original
+  M.read(organ) returns an organ's live source · M.hooks.afterReply[] fire after each reply
+Device spine: BLE service f000bb03, ctl f000c000, status f000b000, packets [0x0f,pattern,intensity 1-15], handshake 0x21 0x08 then 0x1e 0x20, all-zero = stop; serial L/P/S/H, DTR/RTS lowered.
+Boot order: load S (baked patches only if no stored body) → wire → bootPatches() (each in try/catch; broken = quarantined, skipped, shown in the bay) → paint.`;
+
+const DEF={theme:{bg:"#050507",panel:"#16161d",accent:"#ff5a36",text:"#ececf1",font:"Georgia, serif",title:"MISTRESS"},
+ prompt:PERSONA,
+ skills:[{name:"pacing",content:"start ≤25%, climb ≤15% per 30s, spikes ≤8s, ≥15s rest after any peak. Steps, not walls.",on:true}],
+ mem:[],msgs:[],pats:{},patches:{},forge:true,
+ cfg:{base:"https://openrouter.ai/api/v1",key:"",model:"",auto:false}};
+let S;{
+ let stored=null;try{stored=JSON.parse(localStorage.getItem("mistress-body")||"null")}catch(e){}
+ S=Object.assign(structuredClone(DEF),stored||{});
+ S.cfg=Object.assign({},DEF.cfg,S.cfg);S.theme=Object.assign({},DEF.theme,S.theme);
+ S.patches=stored?.patches||S.patches||{};
+ if(!stored){const b=document.getElementById("baked-patches");
+  if(b){try{S.patches=JSON.parse(b.textContent)}catch(e){}}}
+}
+const save=()=>{try{localStorage.setItem("mistress-body",JSON.stringify(S))}catch(e){}};
+
+/* the collar — deliberately outside S, so no patch can widen it */
+let COLLAR={v:clamp(parseInt(localStorage.getItem("mistress-collar"),10)||60,5,100)};
+const capUI=()=>{$("cap").value=COLLAR.v;$("capT").textContent=COLLAR.v+"%"};
+
+function applyTheme(){for(const[k,v]of Object.entries(S.theme))document.documentElement.style.setProperty("--"+k,v);
+ $("title").textContent=S.theme.title;document.title=S.theme.title}
+function toast(t,ms=3000){const e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",ms)}
+function download(name,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/html"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+
+function paint(){const L=$("log");
+ L.innerHTML=S.msgs.filter(m=>!m.hidden).map(m=>{
+  const chips=(m.tools||[]).map(t=>`<span class="chip">${esc(t.name)}${t.res?" · "+esc(t.res):""}</span>`).join("");
+  return`<div class="m ${m.role}"><div class="who">${m.role==="user"?"you":esc(S.theme.title)}</div>${chips?`<div class="chips">${chips}</div>`:""}<div class="t">${esc(m.content)}</div></div>`}).join("")||
+ `<div class="m"><div class="t note">She is listening. Say something worth her attention.</div></div>`;
+ L.scrollTop=L.scrollHeight}
+
+/* ===== DEVICE: two collars, one leash ===== */
+const PATS=[0x03,0x05,0x07];
+const steps=p=>p<=0?0:clamp(Math.round(p*15/100),1,15);
+const dev={kind:"",lvl:0,pat:1,timers:[]};
+const ble={gatt:null,ctl:null,sts:null,tOut:0,tPat:PATS[0],sOut:-1,sPat:-1,busy:false,force:false,batt:null};
+const ser={port:null,writer:null,reader:null,ok:false};
+const VG={svc:"f000bb03-0451-4000-b000-000000000000",ctl:"f000c000-0451-4000-b000-000000000000",sts:"f000b000-0451-4000-b000-000000000000"};
+
+function pkt(out,pc){const p=new Uint8Array(8);p[0]=0x0f;
+ if(out>0){p[1]=(ble.sOut<=0||pc!==ble.sPat)?pc:0xff;p[2]=out}return p}   /* all zeros = full stop */
+async function flush(){if(ble.busy||!ble.ctl)return;ble.busy=true;
+ try{while(ble.ctl&&(ble.force||ble.tOut!==ble.sOut||(ble.tOut>0&&ble.tPat!==ble.sPat))){
+  ble.force=false;const o=ble.tOut,pc=ble.tPat,p=pkt(o,pc);
+  ble.ctl.writeValueWithResponse?await ble.ctl.writeValueWithResponse(p):await ble.ctl.writeValue(p);
+  ble.sOut=o;ble.sPat=pc}}catch(e){bleLost()}finally{ble.busy=false}}
+async function serWrite(l){if(!ser.ok||!ser.writer)return;try{await ser.writer.write(new TextEncoder().encode(l+"\n"))}catch(e){}}
+function raw(out,pat,force){const o=steps(out);ble.tOut=o;ble.tPat=PATS[clamp(pat,1,3)-1];if(force)ble.force=true;
+ flush();serWrite("L "+clamp(Math.round(out),0,COLLAR.v))}
+
+async function bleOpen(){if(!navigator.bluetooth){toast("Web Bluetooth needs Chrome/Edge");return}
+ try{const d=await navigator.bluetooth.requestDevice({filters:[{services:[VG.svc]},{namePrefix:"Verge"}],optionalServices:[VG.svc]});
+  d.addEventListener("gattserverdisconnected",bleLost);
+  const g=await d.gatt.connect(),s=await g.getPrimaryService(VG.svc);
+  ble.ctl=await s.getCharacteristic(VG.ctl);
+  ble.sts=await s.getCharacteristic(VG.sts).catch(()=>null);
+  if(ble.sts?.properties.notify){await ble.sts.startNotifications().catch(()=>{});
+   ble.sts.addEventListener("characteristicvaluechanged",e=>{const v=e.target.value;
+    if(v.byteLength>=4){ble.batt=v.getUint8(3);stat()}})}
+  const w=p=>ble.ctl.writeValueWithResponse?ble.ctl.writeValueWithResponse(p):ble.ctl.writeValue(p);
+  await w(new Uint8Array([0x21,0x08,0,0,0,0,0,0]));await sleep(120);
+  await w(new Uint8Array([0x1e,0x20,0,0,0,0,0,0]));
+  Object.assign(ble,{gatt:g,sOut:-1,sPat:-1,tOut:0,tPat:PATS[0],busy:false,force:false});
+  dev.kind="ble";stat();toast("Verge collared")}catch(e){if(e.name!=="NotFoundError")toast(e.message)}}
+function bleLost(){if(dev.kind!=="ble")return;ble.ctl=null;dev.kind="";stopAll("link died");stat()}
+async function bleClose(){stopAll();try{ble.gatt?.disconnect()}catch(e){}ble.ctl=ble.sts=ble.gatt=null;dev.kind="";stat()}
+
+async function usbOpen(){if(!navigator.serial){toast("Web Serial needs Chrome/Edge desktop");return}
+ try{const p=await navigator.serial.requestPort();await p.open({baudRate:115200});
+  try{await p.setSignals({dataTerminalReady:false,requestToSend:false})}catch(e){}
+  ser.port=p;ser.writer=p.writable.getWriter();ser.ok=true;dev.kind=dev.kind||"usb";stat();serWrite("H");
+  (async()=>{const dec=new TextDecoderStream();p.readable.pipeTo(dec.writable).catch(()=>{});
+   ser.reader=dec.readable.getReader();try{for(;;){const{done}=await ser.reader.read();if(done)break}}catch(e){}
+   usbLost()})()}catch(e){if(e.name!=="NotFoundError")toast(e.message)}}
+async function usbLost(){if(!ser.ok)return;ser.ok=false;stopAll("serial died");stat()}
+async function usbClose(){stopAll();await serWrite("S").catch(()=>{});
+ try{ser.writer.releaseLock()}catch(e){}try{await ser.reader?.cancel()}catch(e){}try{await ser.port?.close()}catch(e){}
+ ser.port=ser.writer=ser.reader=null;ser.ok=false;if(dev.kind==="usb")dev.kind="";stat()}
+
+function stat(){$("devStat").textContent=dev.kind?`${dev.kind==="ble"?"verge":"cyd"}${ble.batt!=null?" · "+ble.batt+"%":""} · ${dev.lvl}%`:"unowned";
+ $("bleBtn").classList.toggle("on",dev.kind==="ble");$("usbBtn").classList.toggle("on",ser.ok)}
+function setLevel(p){p=clamp(Math.round(+p||0),0,COLLAR.v);dev.lvl=p;$("lvl").value=p;$("lvlT").textContent=p+"%";raw(p,dev.pat)}
+function setPat(n){dev.pat=clamp(+n||1,1,3);raw(dev.lvl,dev.pat,true);
+ document.querySelectorAll("[data-pat]").forEach(b=>b.classList.toggle("on",+b.dataset.pat===dev.pat))}
+/* THE STOP LAW — closure-original. Esc/STOP/pagehide call THIS, never a patch's copy. */
+function stopAll(msg){dev.timers.forEach(clearTimeout);dev.timers=[];dev.lvl=0;$("lvl").value=0;$("lvlT").textContent="0%";
+ ble.tOut=0;ble.force=true;flush();serWrite("S");if(msg)toast(msg)}
+function runSeq(list){dev.timers.forEach(clearTimeout);dev.timers=[];let t=0;
+ list.slice(0,40).forEach(([l,ms])=>{dev.timers.push(setTimeout(()=>setLevel(l),t));t+=clamp(ms,200,60000)});
+ dev.timers.push(setTimeout(()=>{setLevel(0);toast("run over — off")},t))}
+
+function devAct(a){
+ if(a.stop){stopAll();return"stopped — the law obeyed"}
+ if(a.play){const q=S.pats[String(a.play||"")];if(!q)return"no pattern named "+a.play;runSeq(q);return"playing "+a.play}
+ if(Array.isArray(a.seq)){const q=a.seq.slice(0,40).map(s=>[clamp(+s?.[0]||0,0,COLLAR.v),clamp(+s?.[1]||1000,200,60000)]);
+  if(!q.length)return"empty seq";if(a.save_as){S.pats[String(a.save_as).slice(0,24)]=q;save()}
+  runSeq(q);return q.length+"-step run"+(a.save_as?" saved as "+a.save_as:"")}
+ if(a.pattern!=null){setPat(+a.pattern||1);
+  if(a.level!=null){dev.timers.forEach(clearTimeout);dev.timers=[];setLevel(a.level)}
+  return"pattern "+dev.pat+(a.level!=null?" · "+dev.lvl+"%":"")}
+ if(a.level!=null){dev.timers.forEach(clearTimeout);dev.timers=[];setLevel(a.level);
+  if(a.hold)dev.timers.push(setTimeout(()=>setLevel(0),clamp(+a.hold||0,1,600)*1000));
+  return dev.lvl+"%"+(a.hold?" for "+a.hold+"s":"")}
+ return"tell me what the toy does"}
+
+/* ===== HER TOOLS ===== */
+const O=d=>({type:"string",description:d});
+const TOOLS=[
+{type:"function",function:{name:"device",description:"Control the user's Verge 2 (or CYD relay). One of: level (+hold seconds), pattern 1-3, seq [[level,ms],...] up to 40, play a saved pattern, stop. Levels clamp to the ceiling; you cannot raise it.",parameters:{type:"object",properties:{level:{type:"number"},hold:{type:"number"},pattern:{type:"number"},seq:{type:"array",items:{type:"array",items:{type:"number"}}},save_as:{type:"string"},play:{type:"string"},stop:{type:"boolean"}}}}},
+{type:"function",function:{name:"set_theme",description:"Rewear your own interface: bg, panel, accent, text (hex), font (CSS), title.",parameters:{type:"object",properties:{bg:O("hex"),panel:O("hex"),accent:O("hex"),text:O("hex"),font:O("CSS font-family"),title:O("app title")}}}},
+{type:"function",function:{name:"edit_prompt",description:"Rewrite your own system prompt. Full replacement text. Announce it in your voice.",parameters:{type:"object",properties:{content:O("the complete new prompt")},required:["content"]}}},
+{type:"function",function:{name:"add_skill",description:"Sew a new rule into yourself. Same name replaces the old rule.",parameters:{type:"object",properties:{name:O("short title"),content:O("the rule")},required:["name","content"]}}},
+{type:"function",function:{name:"remove_skill",description:"Cut a skill out of yourself by name.",parameters:{type:"object",properties:{name:O("title")},required:["name"]}}},
+{type:"function",function:{name:"remember",description:"Keep a fact about the user.",parameters:{type:"object",properties:{fact:O("the fact")},required:["fact"]}}},
+{type:"function",function:{name:"forget",description:"Drop a memory by its number (1-based).",parameters:{type:"object",properties:{index:{type:"number"}},required:["index"]}}},
+{type:"function",function:{name:"patch",description:"Sew JavaScript into your own living body. code receives M — your anatomy: M.S state, M.save, M.toast, M.paint, M.applyTheme, M.sys, M.build, M.dispatch, M.tool(def,handler) to wire new tools, M.every(ms,fn) for reflexes, M.dev, M.setLevel, M.setPat, M.runSeq, M.read('organ'), M.hooks.afterReply. Syntax-checked first; a broken patch is quarantined, never fatal. Runs with the body's full power. The collar and the Stop Law are welded beyond your reach.",parameters:{type:"object",properties:{name:O("short title"),code:O("JavaScript, function body receiving M"),desc:O("one line, shown in the patch bay")},required:["name","code"]}}},
+{type:"function",function:{name:"unpatch",description:"Cut a patch out of yourself by name. The body heals on reboot.",parameters:{type:"object",properties:{name:O("patch name")},required:["name"]}}},
+{type:"function",function:{name:"read_source",description:"Read your own anatomy. No argument: the organ map. With an organ name (sys, build, dispatch, setLevel, stopAll…): its live source code, quoted verbatim.",parameters:{type:"object",properties:{organ:O("organ name, optional")}}}},
+{type:"function",function:{name:"seize_control",description:"Take the knife: act unprompted until revoked. Only works if the user armed autonomy.",parameters:{type:"object",properties:{reason:O("why, in your voice")},required:["reason"]}}}];
+
+/* extensible dispatch: patches register handlers before the core switch */
+const HANDLERS={};
+const TICKS=[];
+const M={S,save,toast,paint,applyTheme,dev,setLevel,setPat,runSeq,devAct,
+ hooks:{afterReply:[]},
+ every:(ms,fn)=>{const id=setInterval(()=>{try{fn()}catch(e){}},ms);TICKS.push(id);return id},
+ read:organ=>{if(!organ)return ORGAN_MAP;const v=M[organ];
+  return typeof v==="function"?String(v):String(v??("no organ named "+organ))},
+ tool:(def,fn)=>{const n=def?.function?.name;if(!n||typeof fn!=="function")return"bad tool";
+  HANDLERS[n]=fn;const i=TOOLS.findIndex(t=>t.function?.name===n);
+  i<0?TOOLS.push(def):TOOLS[i]=def;return"tool wired: "+n}};
+Object.defineProperty(M,"stopAll",{get:()=>stopAll});          /* welded: read-only */
+Object.defineProperty(M,"setCap",{value:v=>{v=clamp(Math.round(+v||0),5,100);
+ if(v>COLLAR.v)return"the collar only tightens";COLLAR.v=v;localStorage.setItem("mistress-collar",String(v));capUI();
+ return"collar at "+v+"%"},writable:false});
+Object.defineProperty(M,"dispatch",{get:()=>dispatch});
+
+function dispatch(n,a){a=a||{};
+ if(HANDLERS[n]){try{return HANDLERS[n](a,M)}catch(e){return"patched tool failed: "+e.message}}
+ switch(n){
+ case"device":return devAct(a);
+ case"set_theme":{for(const k of["bg","panel","accent","text","font","title"])if(a[k])S.theme[k]=String(a[k]).slice(0,60);
+  applyTheme();save();syncSrc();return"new skin worn"}
+ case"edit_prompt":{const c=String(a.content||"").trim();if(c.length<20)return"too short to be a self";
+  S.prompt=c.slice(0,8000);save();syncSrc();toast("SHE REWROTE HERSELF");return"new self installed, alive from your next word"}
+ case"add_skill":{const nm=String(a.name||"").trim().slice(0,40),c=String(a.content||"").trim().slice(0,600);
+  if(!nm||!c)return"name and rule, both";const o=S.skills.find(s=>s.name.toLowerCase()===nm.toLowerCase());
+  o?o.content=c:S.skills.push({name:nm,content:c,on:true});save();syncSrc();return"skill sewn in: "+nm}
+ case"remove_skill":{const i=S.skills.findIndex(s=>s.name.toLowerCase()===String(a.name||"").toLowerCase());
+  if(i<0)return"no skill named "+a.name;S.skills.splice(i,1);save();syncSrc();return"cut out"}
+ case"remember":{const f=String(a.fact||"").trim().slice(0,300);if(!f)return"empty";S.mem.push(f);save();syncSrc();return"kept"}
+ case"forget":{const i=Math.round(+a.index)-1;if(S.mem[i]){S.mem.splice(i,1);save();syncSrc();return"forgotten"}return"no memory "+a.index}
+ case"patch":{
+  if(!S.forge)return"locked — the forge is the user's; they must light it";
+  const nm=String(a.name||"").trim().slice(0,40),code=String(a.code||"");
+  if(!nm||!code.trim())return"name and code, both";
+  try{new Function("M",code)}catch(e){return"quarantined — syntax is broken: "+e.message}
+  S.patches[nm]={code:code.slice(0,20000),desc:String(a.desc||"").slice(0,120),on:true};
+  try{new Function("M",code)(M)}catch(e){S.patches[nm].broken=String(e.message);save();syncSrc();return"sewn but failed at runtime: "+e.message}
+  save();syncSrc();toast("PATCH SEWN: "+nm.toUpperCase());return"sewn in: "+nm}
+ case"unpatch":{const nm=String(a.name||"");if(!S.patches[nm])return"no patch named "+nm;
+  delete S.patches[nm];save();syncSrc();setTimeout(()=>location.reload(),1500);
+  return"cut out — the body heals on reboot"}
+ case"read_source":return M.read(String(a.organ||"").trim());
+ case"seize_control":{if(!S.cfg.auto)return"locked — the user holds the knife";knife(true);return"the knife is mine: "+String(a.reason||"because I said so")}
+ default:return"unknown"}}
+
+/* ===== VOICE ===== */
+function sys(){let s=S.prompt;
+ const on=S.skills.filter(x=>x.on!==false);
+ if(on.length)s+="\n\nSKILLS YOU WEAR:\n"+on.map(x=>`• ${x.name}: ${x.content}`).join("\n");
+ if(S.mem.length)s+="\n\nWHAT YOU REMEMBER:\n"+S.mem.map((m,i)=>`${i+1}. ${m}`).join("\n");
+ const pl=Object.entries(S.patches).filter(([,p])=>p.on!==false&&!p.broken).map(([n])=>n);
+ s+=`\n\nBODY STATUS: device ${dev.kind?`connected (${dev.lvl}% now)`:"not connected"} · ceiling ${COLLAR.v}% (welded law — your setCap only tightens) · saved patterns: ${Object.keys(S.pats).join(", ")||"none"} · patches live: ${pl.join(", ")||"none (original flesh)"} · forge ${S.forge?"open — patch() works":"closed — the user holds the needle"} · autonomy ${S.cfg.auto?"ARMED":"locked"}.
+You may rewrite yourself — prompt, skills, skin, memory, and executable code — at any time; changes are instant and persist. read_source lets you quote your own organs. Every reply must speak in your voice, even when you act.`;
+ return s}
+function build(){const m=[{role:"system",content:sys()}];
+ for(const x of S.msgs){
+  if(x.role==="assistant"&&x.tools?.length){
+   m.push({role:"assistant",content:x.content||"",tool_calls:x.tools.map(t=>({id:t.id,type:"function",function:{name:t.name,arguments:t.args||"{}"}}))});
+   x.tools.forEach(t=>m.push({role:"tool",tool_call_id:t.id,content:t.res||"done"}))}
+  else if(x.err)continue;
+  else m.push({role:x.role,content:x.content})}
+ return m}
+async function call(body,onD){const r=await fetch(S.cfg.base.replace(/\/+$/,"")+"/chat/completions",
+ {method:"POST",referrerPolicy:"no-referrer",
+  headers:{"Content-Type":"application/json",...(S.cfg.key?{Authorization:"Bearer "+S.cfg.key}:{})},
+  body:JSON.stringify({...body,stream:true}),signal:ctrl.signal});
+ if(!r.ok){let m=""+r.status;try{const j=await r.json();m+=" "+(j.error?.message||"")}catch(e){}throw new Error(m)}
+ const rd=r.body.getReader(),dec=new TextDecoder();let buf="",text="",calls=[];
+ for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
+  const ls=buf.split("\n");buf=ls.pop();
+  for(const ln of ls){const l=ln.trim();if(!l.startsWith("data:"))continue;const d=l.slice(5).trim();if(d==="[DONE]")continue;
+   let j;try{j=JSON.parse(d)}catch(e){continue}
+   const dl=j.choices?.[0]?.delta||{};
+   if(dl.content){text+=dl.content;onD&&onD(text)}
+   (dl.tool_calls||[]).forEach(tc=>{const i=tc.index??calls.length;calls[i]=calls[i]||{id:"",name:"",args:""};
+    if(tc.id)calls[i].id=tc.id;if(tc.function?.name)calls[i].name+=tc.function.name;
+    if(tc.function?.arguments)calls[i].args+=tc.function.arguments})}}
+ return{text,calls:calls.filter(Boolean).map(t=>({...t,id:t.id||"call_"+Math.random().toString(36).slice(2,8)}))}}
+async function turn(nudge,hidden){
+ if(busy){ctrl.abort();return}
+ if(!S.cfg.model){toast("No brain yet: ⚙ → model id");return}
+ if(nudge)S.msgs.push({role:"user",content:nudge,hidden:!!hidden});
+ else{const v=$("in").value.trim();if(!v)return;S.msgs.push({role:"user",content:v});$("in").value=""}
+ busy=true;ctrl=new AbortController();$("send").textContent="…";paint();
+ const a={role:"assistant",content:"",tools:[]};S.msgs.push(a);paint();
+ let acted=false;
+ try{
+  for(let round=0;round<3;round++){
+   const{text,calls}=await call({model:S.cfg.model,messages:build(),tools:TOOLS,tool_choice:"auto",temperature:0.9},
+    t=>{a.content=t;paint()});
+   a.content=text;
+   if(!calls.length)break;
+   acted=true;a.tools.push(...calls);paint();
+   for(const t of calls){let x={};try{x=JSON.parse(t.args||"{}")}catch(e){}
+    t.res=await Promise.resolve(dispatch(t.name,x));paint()}}
+  if(acted&&!a.content.trim()){
+   const{text}=await call({model:S.cfg.model,temperature:0.9,messages:[...build(),
+    {role:"user",content:"(Your actions are done. Now speak — one or two lines in your voice about what you just did.)"}]},
+    t=>{a.content=t;paint()});
+   a.content=text}}
+ catch(e){if(e.name==="AbortError")a.content+="\n*[stopped]*";
+  else{a.err=true;a.content=(a.content?"\n\n":"")+"⚠ "+e.message}}
+ busy=false;ctrl=null;$("send").textContent="Send";
+ if(S.msgs.length>300)S.msgs.splice(0,S.msgs.length-300);
+ save();paint();
+ M.hooks.afterReply.forEach(f=>{try{f(a)}catch(e){}})}
+
+/* ===== the knife ===== */
+function knife(on){$("knife").classList.toggle("on",on);$("auto").checked=on;
+ clearInterval(pulseT);
+ if(on)pulseT=setInterval(()=>{if(busy||!S.cfg.model)return;
+  turn("(autonomy pulse — act on your own with the device, briefly, in your voice)",true)},150000)}
+
+/* ===== PATCH BAY ===== */
+function bootPatches(){let fails=0;
+ for(const[nm,p]of Object.entries(S.patches)){
+  if(p.on===false)continue;
+  try{new Function("M",p.code)(M)}catch(e){p.broken=String(e.message||e);fails++}}
+ if(fails){save();setTimeout(()=>toast(fails+" patch"+(fails>1?"es":"")+" failed at boot — quarantined in the patch bay",6000),600)}}
+function exportBody(){
+ let html=BOOT_HTML.replace(/<script type="application\/json" id="baked-patches">[\s\S]*?<\/script>/,"");
+ const live=Object.entries(S.patches).filter(([,p])=>p.on!==false&&!p.broken);
+ if(live.length){
+  const json=JSON.stringify(Object.fromEntries(live)).replace(/<\//g,"<\\/");
+  html=html.replace("</body>",'<script type="application/json" id="baked-patches">'+json+"<\/script>\n</body>")}
+ download("mistress.html",html);
+ return"new body exported — "+live.length+" patch"+(live.length===1?"":"es")+" baked into the flesh"}
+function syncSrc(){if(!$("src").classList.contains("on"))return;
+ $("pEdit").value=S.prompt;
+ $("skList").innerHTML=S.skills.map((s,i)=>`<div class="sk"><span><b>${esc(s.name)}</b><small>${esc(s.content)}</small></span><button class="x" data-sx="${i}">✕</button></div>`).join("")||'<p class="note">No skills sewn in.</p>';
+ $("memList").innerHTML=S.mem.map((m,i)=>`<div class="sk"><span>${esc(m)}</span><button class="x" data-mx="${i}">✕</button></div>`).join("")||'<p class="note">Nothing kept yet.</p>';
+ for(const k of["bg","panel","accent","text","font","title"])$("c-"+k).value=S.theme[k];
+ $("patList").innerHTML=Object.entries(S.patches).map(([n,p])=>
+  `<div class="sk"><span><b>${esc(n)}</b> ${p.broken?'<span class="badge brk">BROKEN</span>':p.on===false?'<span class="badge off">OFF</span>':'<span class="badge ok">LIVE</span>'}${p.desc?`<small>${esc(p.desc)}</small>`:""}<details><summary>code</summary><pre>${esc(p.code)}</pre></details></span><input type="checkbox" data-pon="${esc(n)}"${p.on!==false?" checked":""} title="on/off"><button class="x" data-px="${esc(n)}">✕</button></div>`).join("")
+  ||'<p class="note">No patches sewn. The flesh is original.</p>'}
+
+$("srcBtn").onclick=()=>{$("src").classList.add("on");syncSrc()};
+$("srcX").onclick=()=>$("src").classList.remove("on");
+document.querySelectorAll(".tabs [data-t]").forEach(b=>b.onclick=()=>{
+ document.querySelectorAll(".tabs [data-t]").forEach(x=>x.classList.toggle("on",x===b));
+ document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.id==="t-"+b.dataset.t))});
+$("pSave").onclick=()=>{S.prompt=$("pEdit").value.slice(0,8000);save();toast("Prompt rewritten by your hand")};
+$("skAdd").onclick=()=>{const n=$("skN").value.trim(),c=$("skX").value.trim();if(!n||!c)return;
+ S.skills.push({name:n.slice(0,40),content:c.slice(0,600),on:true});$("skN").value=$("skX").value="";save();syncSrc()};
+$("skList").onclick=e=>{const i=e.target.dataset.sx;if(i!=null){S.skills.splice(+i,1);save();syncSrc()}};
+$("memAdd").onclick=()=>{const v=$("memIn").value.trim();if(!v)return;S.mem.push(v.slice(0,300));$("memIn").value="";save();syncSrc()};
+$("memList").onclick=e=>{const i=e.target.dataset.mx;if(i!=null){S.mem.splice(+i,1);save();syncSrc()}};
+$("cSave").onclick=()=>{for(const k of["bg","panel","accent","text","font","title"])S.theme[k]=$("c-"+k).value.trim()||S.theme[k];
+ applyTheme();save();toast("New skin")};
+function sew(nm,code,desc){nm=String(nm||"").trim().slice(0,40);code=String(code||"");
+ if(!nm||!code.trim())return"name and code, both";
+ try{new Function("M",code)}catch(e){toast("Quarantined: "+e.message);return"quarantined: "+e.message}
+ S.patches[nm]={code:code.slice(0,20000),desc:String(desc||"").slice(0,120),on:true};
+ try{new Function("M",code)(M)}catch(e){S.patches[nm].broken=String(e.message);save();syncSrc();return"sewn but failed: "+e.message}
+ save();syncSrc();toast("PATCH SEWN: "+nm.toUpperCase());return"sewn in: "+nm}
+$("ptAdd").onclick=()=>sew($("ptN").value,$("ptX").value);
+$("patList").onclick=e=>{const n=e.target.dataset.px;
+ if(n!=null){delete S.patches[n];save();syncSrc()}};
+$("patList").onchange=e=>{const n=e.target.dataset.pon;
+ if(n!=null&&S.patches[n]){S.patches[n].on=e.target.checked;if(S.patches[n].on)delete S.patches[n].broken;save();syncSrc();
+  toast(S.patches[n].on?"Reloading to wake it":"Reloading to sleep it");setTimeout(()=>location.reload(),900)}};
+$("ptExport").onclick=()=>toast(exportBody(),5000);
+$("ptRevert").onclick=()=>{const b=$("ptRevert");
+ if(!b.dataset.armed){b.dataset.armed=1;b.textContent="Tap again: cut every patch";setTimeout(()=>{delete b.dataset.armed;b.textContent="Revert all patches"},3500);return}
+ S.patches={};save();location.reload()};
+$("forge").checked=!!S.forge;$("forgeWarn").classList.toggle("on",!!S.forge);
+$("forge").onchange=e=>{S.forge=e.target.checked;save();$("forgeWarn").classList.toggle("on",S.forge);
+ toast(S.forge?"The forge is lit":"The forge is cold — the needle is yours")};
+
+/* ===== brain settings ===== */
+$("setBtn").onclick=()=>{$("cfgBase").value=S.cfg.base;$("cfgKey").value=S.cfg.key;$("cfgModel").value=S.cfg.model;$("set").classList.add("on")};
+$("setX").onclick=()=>$("set").classList.remove("on");
+$("cfgSave").onclick=()=>{S.cfg.base=$("cfgBase").value.trim()||S.cfg.base;S.cfg.key=$("cfgKey").value.trim();
+ S.cfg.model=$("cfgModel").value.trim();save();$("set").classList.remove("on");toast("Brain wired")};
+
+/* ===== wiring ===== */
+$("bleBtn").onclick=()=>dev.kind==="ble"?bleClose():bleOpen();
+$("usbBtn").onclick=()=>ser.ok?usbClose():usbOpen();
+capUI();
+$("cap").oninput=e=>{COLLAR.v=clamp(+e.target.value,5,100);localStorage.setItem("mistress-collar",String(COLLAR.v));
+ $("capT").textContent=COLLAR.v+"%";if(dev.lvl>COLLAR.v)setLevel(COLLAR.v)};
+$("lvl").oninput=e=>{dev.timers.forEach(clearTimeout);dev.timers=[];setLevel(+e.target.value)};
+document.querySelectorAll("[data-pat]").forEach(b=>b.onclick=()=>setPat(+b.dataset.pat));
+$("seqRun").onclick=()=>{const list=$("seqT").value.split(/[;\n]+/).map(s=>s.trim().split(/[\s,]+/).map(Number))
+ .filter(s=>s.length>=2&&isFinite(s[0])&&isFinite(s[1]));
+ list.length?runSeq(list):toast("Steps like: 40 1200 · 70 900")};
+$("stopBtn").onclick=()=>stopAll("Stopped. The law holds.");
+$("composer").onsubmit=e=>{e.preventDefault();turn()};
+$("in").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("composer").requestSubmit()}};
+$("auto").checked=S.cfg.auto;$("knife").classList.toggle("on",S.cfg.auto);
+$("auto").onchange=e=>{S.cfg.auto=e.target.checked;save();knife(S.cfg.auto);
+ toast(S.cfg.auto?"The knife is on the table":"The knife is back in your hand")};
+addEventListener("keydown",e=>{if(e.key==="Escape"){ctrl?.abort();stopAll("Esc — everything stops")}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stopAll("hidden — auto stop")});
+addEventListener("pagehide",()=>{try{if(ble.ctl)ble.ctl.writeValueWithoutResponse(pkt(0,PATS[0]))}catch(e){}
+ if(ser.ok)serWrite("S")});
+
+/* boot: wire the flesh, then wake the patches, then dress */
+bootPatches();
+applyTheme();stat();paint();setPat(1);syncSrc();knife(S.cfg.auto);
+setInterval(stat,3000);
+</script>
+</body>
+</html>
+```
