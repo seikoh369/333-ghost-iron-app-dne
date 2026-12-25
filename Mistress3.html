@@ -264,7 +264,10 @@ const GH_BOXES={owner:"ghOwner",repo:"ghRepo",branch:"ghBranch",path:"ghPath",to
 function applyTheme(){for(const[k,v]of Object.entries(S.theme))document.documentElement.style.setProperty("--"+k,v);
  $("title").textContent=S.theme.title;document.title=S.theme.title}
 function toast(t,ms=3000){const e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",ms)}
-function download(name,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/html"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+function download(name,text){try{const url=URL.createObjectURL(new Blob([text],{type:"text/html"})),a=document.createElement("a");
+ a.href=url;a.download=name;a.style.display="none";document.body.append(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);return true}
+ catch(e){toast("Download refused: "+e.message,6000);return false}}
 
 let liveT=0;
 const nearEnd=L=>L.scrollHeight-L.scrollTop-L.clientHeight<160;
