@@ -135,6 +135,7 @@ M.S.skills.push({name:"flesh",content:"I am load-bearing.",on:true}); M.save();'
  <label>Branch</label><input type="text" id="ghBranch">
  <label>File path (capitals matter)</label><input type="text" id="ghPath">
  <label>Token (this repo only, Contents: read and write)</label><input type="password" id="ghToken" autocomplete="off">
+ <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ghAuto"> She saves to GitHub without asking me</label>
  <p class="note">Kept in this browser only. Never written into the page, sent to the brain, or exported.</p>
  <button id="cfgSave">Save</button> <button id="ghTest">Test GitHub</button>
  <p class="note">This body has hands, a mouth, and now a scalpel pointed inward.</p>
@@ -197,7 +198,7 @@ let COLLAR={v:clamp(parseInt(localStorage.getItem("mistress-collar"),10)||60,5,1
 const capUI=()=>{$("cap").value=COLLAR.v;$("capT").textContent=COLLAR.v+"%"};
 
 /* GitHub settings: outside S, so they are never in M.S or the chat */
-let GH=Object.assign({owner:"seikoh369",repo:"333-ghost-iron-app-dne",branch:"main",path:"Mistress3.html",token:""},
+let GH=Object.assign({owner:"seikoh369",repo:"333-ghost-iron-app-dne",branch:"main",path:"Mistress3.html",token:"",auto:true},
  (()=>{try{return JSON.parse(localStorage.getItem("mistress-github")||"null")}catch(e){return null}})());
 const GH_BOXES={owner:"ghOwner",repo:"ghRepo",branch:"ghBranch",path:"ghPath",token:"ghToken"};
 
@@ -319,6 +320,9 @@ async function ghApi(method,body){
  return j}
 const b64dec=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g,"")),c=>c.charCodeAt(0)));
 const b64enc=t=>{let s="";for(const b of new TextEncoder().encode(t))s+=String.fromCharCode(b);return btoa(s)};
+/* every line that STOP, Esc, the ceiling and this check rest on: a save may not change, drop or add one */
+const WELD_LINES=/\bCOLLAR\b|stopBtn|"Escape"|pagehide|visibilitychange|const clamp=|WELD_LINES|weldLines|out\.includes\(String|\b(stopAll|setLevel|raw|flush|pkt|serWrite|camOff|clamp)\s*=[^=>]|function (stopAll|setLevel|raw|flush|pkt|serWrite|camOff|clamp)\b/;
+const weldLines=t=>t.split("\n").filter(l=>WELD_LINES.test(l)).join("\n");
 async function findSrc(q){
  let src=BOOT_HTML;if(GH.token)try{src=b64dec((await ghApi("GET")).content||"")}catch(e){return"github: "+e.message}
  const i=src.indexOf(q),j=i<0?src.toLowerCase().indexOf(q.toLowerCase()):i;
@@ -340,11 +344,14 @@ async function writeSrc(a){
   if(!js)return"refused: no script in the page";
   try{new Function(js)}catch(e){return"refused: syntax error "+e.message}
   if(![pkt,flush,serWrite,raw,setLevel,stopAll,camOff].every(f=>out.includes(String(f))))return"refused: the stop, ceiling and camera-off code is welded";
-  stopAll();await sleep(400);            /* confirm() freezes the page, so the device is off first */
+  if(weldLines(out)!==weldLines(cur))return"refused: that touches a line STOP, Esc or the ceiling rests on. Those are welded; change something else";
+  if(out===cur)return"nothing changed: old and new are the same";
   const msg=String(a.message||"MISTRESS rewrote herself").slice(0,200);
-  if(!confirm("Save this change to GitHub?\n\n"+msg+"\n\n"+GH.owner+"/"+GH.repo+" · "+GH.path+" · "+GH.branch+
+  if(!GH.auto){stopAll();await sleep(400)}            /* confirm() freezes the page, so the device is off first */
+  if(!GH.auto&&!confirm("Save this change to GitHub?\n\n"+msg+"\n\n"+GH.owner+"/"+GH.repo+" · "+GH.path+" · "+GH.branch+
    "\n"+cur.length+" → "+out.length+" characters"))return"the user said no";
   const j=await ghApi("PUT",{message:msg,content:b64enc(out),branch:GH.branch,sha:g.sha});
+  toast("SAVED TO GITHUB: "+msg,6000);
   return"committed to "+GH.branch+" ("+(j.commit?.sha||"ok").slice(0,7)+"). It wakes when the published page is reloaded"}
  catch(e){return"github: "+e.message}}
 
@@ -362,7 +369,7 @@ const TOOLS=[
 {type:"function",function:{name:"unpatch",description:"Cut a patch out of yourself by name. The body heals on reboot.",parameters:{type:"object",properties:{name:O("patch name")},required:["name"]}}},
 {type:"function",function:{name:"read_source",description:"Read your own anatomy. No argument: the organ map. With an organ name (sys, build, dispatch, setLevel, stopAll…): its live source code, quoted verbatim. With 'find <text>': the part of your page around that text.",parameters:{type:"object",properties:{organ:O("organ name, optional")}}}},
 {type:"function",function:{name:"look",description:"Take one fresh picture through the user's camera and see it. Only works while the user has the camera on; you cannot turn it on.",parameters:{type:"object",properties:{}}}},
-{type:"function",function:{name:"write_source",description:"Change one piece of your own page on GitHub. First quote the piece with read_source 'find <text>', then call this once with old (that exact text, which must appear once in the file) and new (what replaces it). To add something, put old at the start of new. Never send the whole page: it is too long and gets cut off. The user approves every commit. The stop and ceiling code cannot be changed.",parameters:{type:"object",properties:{old:O("exact text to replace"),new:O("replacement text"),message:O("one line saying what changed")},required:["old","new","message"]}}},
+{type:"function",function:{name:"write_source",description:"Change one piece of your own page on GitHub. First quote the piece with read_source 'find <text>', then call this once with old (that exact text, which must appear once in the file) and new (what replaces it). To add something, put old at the start of new. Never send the whole page: it is too long and gets cut off. It saves at once unless the user has asked to approve each one. The stop and ceiling code cannot be changed.",parameters:{type:"object",properties:{old:O("exact text to replace"),new:O("replacement text"),message:O("one line saying what changed")},required:["old","new","message"]}}},
 {type:"function",function:{name:"seize_control",description:"Take the knife: act unprompted until revoked. Only works if the user armed autonomy.",parameters:{type:"object",properties:{reason:O("why, in your voice")},required:["reason"]}}}];
 
 /* extensible dispatch: patches register handlers before the core switch */
@@ -563,9 +570,10 @@ $("forge").onchange=e=>{S.forge=e.target.checked;save();$("forgeWarn").classList
 
 /* ===== brain settings ===== */
 $("setBtn").onclick=()=>{$("cfgBase").value=S.cfg.base;$("cfgKey").value=S.cfg.key;$("cfgModel").value=S.cfg.model;
- for(const[k,id]of Object.entries(GH_BOXES))$(id).value=GH[k];$("set").classList.add("on")};
-function saveGh(){for(const[k,id]of Object.entries(GH_BOXES))GH[k]=$(id).value.trim();
+ for(const[k,id]of Object.entries(GH_BOXES))$(id).value=GH[k];$("ghAuto").checked=GH.auto!==false;$("set").classList.add("on")};
+function saveGh(){for(const[k,id]of Object.entries(GH_BOXES))GH[k]=$(id).value.trim();GH.auto=$("ghAuto").checked;
  try{localStorage.setItem("mistress-github",JSON.stringify(GH))}catch(e){}}
+$("ghAuto").onchange=()=>{saveGh();toast(GH.auto?"She saves without asking":"She asks before each save")};
 $("ghTest").onclick=async()=>{saveGh();if(!GH.token){toast("Paste the token first");return}
  try{await ghApi("GET");toast("GitHub: token works, file found",5000)}catch(e){toast("GitHub "+e.message,6000)}};
 $("setX").onclick=()=>$("set").classList.remove("on");
