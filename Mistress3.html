@@ -516,6 +516,7 @@ function dispatch(n,a){a=a||{};
   if(i<0)return"no skill named "+a.name;S.skills.splice(i,1);save();syncSrc();return"cut out"}
  case"remember":{const f=String(a.fact||"").trim().slice(0,300);if(!f)return"empty";S.mem.push(f);save();syncSrc();return"kept"}
  case"forget":{const i=Math.round(+a.index)-1;if(S.mem[i]){S.mem.splice(i,1);save();syncSrc();return"forgotten"}return"no memory "+a.index}
+ case"health":return bodyHealth();
  case"patch":{
   if(!S.forge)return"locked — the forge is the user's; they must light it";
   const nm=String(a.name||"").trim().slice(0,40),code=String(a.code||"");
