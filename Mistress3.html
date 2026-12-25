@@ -521,8 +521,11 @@ function dispatch(n,a){a=a||{};
   const nm=String(a.name||"").trim().slice(0,40),code=String(a.code||"");
   if(!nm||!code.trim())return"name and code, both";
   try{new Function("M",code)}catch(e){return"quarantined — syntax is broken: "+e.message}
+  const previous=S.patches[nm];
   S.patches[nm]={code:code.slice(0,20000),desc:String(a.desc||"").slice(0,120),on:true};
-  try{new Function("M",code)(M)}catch(e){S.patches[nm].broken=String(e.message);save();syncSrc();return"sewn but failed at runtime: "+e.message}
+  try{new Function("M",code)(M)}catch(e){
+   if(previous)S.patches[nm]=previous;else delete S.patches[nm];
+   save();syncSrc();return"sewn but failed at runtime: "+e.message+(previous?"; previous saved patch restored — reload to discard partial effects":"")}
   save();syncSrc();toast("PATCH SEWN: "+nm.toUpperCase());return"sewn in: "+nm}
  case"unpatch":{const nm=String(a.name||"");if(!S.patches[nm])return"no patch named "+nm;
   delete S.patches[nm];save();syncSrc();setTimeout(()=>location.reload(),1500);
