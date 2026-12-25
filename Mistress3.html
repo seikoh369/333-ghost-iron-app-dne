@@ -731,8 +731,11 @@ $("cSave").onclick=()=>{for(const k of["bg","panel","accent","text","font","titl
 function sew(nm,code,desc){nm=String(nm||"").trim().slice(0,40);code=String(code||"");
  if(!nm||!code.trim())return"name and code, both";
  try{new Function("M",code)}catch(e){toast("Quarantined: "+e.message);return"quarantined: "+e.message}
+ const previous=S.patches[nm];
  S.patches[nm]={code:code.slice(0,20000),desc:String(desc||"").slice(0,120),on:true};
- try{new Function("M",code)(M)}catch(e){S.patches[nm].broken=String(e.message);save();syncSrc();return"sewn but failed: "+e.message}
+ try{new Function("M",code)(M)}catch(e){
+  if(previous)S.patches[nm]=previous;else delete S.patches[nm];
+  save();syncSrc();return"sewn but failed: "+e.message+(previous?"; previous saved patch restored — reload to discard partial effects":"")}
  save();syncSrc();toast("PATCH SEWN: "+nm.toUpperCase());return"sewn in: "+nm}
 $("ptAdd").onclick=()=>sew($("ptN").value,$("ptX").value);
 $("patList").onclick=e=>{const n=e.target.dataset.px;
