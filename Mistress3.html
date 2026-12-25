@@ -492,6 +492,15 @@ Object.defineProperty(M,"setCap",{value:v=>{v=clamp(Math.round(+v||0),5,100);
  return"collar at "+v+"%"},writable:false});
 for(const[n,f]of Object.entries({dispatch,sys,build,turn}))Object.defineProperty(M,n,{get:()=>f});
 
+function bodyHealth(){
+ const rows=Object.entries(S.patches).map(([name,p])=>{
+  let syntax="ok";try{new Function("M",String(p.code||""))}catch(e){syntax=String(e.message||e)}
+  return{name,enabled:p.on!==false,syntax,runtime:p.broken?String(p.broken):"ok"}});
+ return JSON.stringify({patches:rows,enabled:rows.filter(p=>p.enabled).length,
+  quarantined:rows.filter(p=>p.runtime!=="ok").map(p=>p.name),
+  tools:TOOLS.map(t=>t.function?.name).filter(Boolean),registeredIntervals:TICKS.length,
+  device:dev.kind||"not connected"},null,2)}
+
 function dispatch(n,a){a=a||{};
  if(HANDLERS[n]){try{return HANDLERS[n](a,M)}catch(e){return"patched tool failed: "+e.message}}
  switch(n){
