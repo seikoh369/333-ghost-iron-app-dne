@@ -566,7 +566,7 @@ const ASKS_EDIT=/\b(change|edit|rewrite|write|add|fix|patch|code|source|page|but
 const CLAIMS_EDIT=/\b(chang|edit|rewr|writ|wrote|add|fix|patch|updat|improv|remov|upgrad|carv|sew|sav|cut|commit)\w*/i;
 /* THE BRAINS: one she talks with, one for her code, one for big jobs. Each box may list several */
 const ids=t=>String(t||"").split(/[\s,]+/).filter(Boolean),short=id=>String(id).split("/").pop();
-const chain=job=>[...new Set([...(job==="big"?ids(S.cfg.big):[]),...(job!=="talk"?ids(S.cfg.code):[]),...ids(S.cfg.model)])];
+const chain=job=>[...new Set([...(job==="vision"?ids(S.cfg.vision):[]),...(job==="big"?ids(S.cfg.big):[]),...(job!=="talk"&&job!=="vision"?ids(S.cfg.code):[]),...ids(S.cfg.model)])];
 const JOB_DO=/\b(chang|edit|rewrit|rewrote|write|add|fix|patch|updat|improv|remov|upgrad|build|rebuild|make|creat|cod|redesign|overhaul|restructur|mov|hid|tidy|clean)\w*/i;
 const JOB_ON=/\b(pages?|buttons?|code|source|colou?rs?|theme|panels?|tabs?|layout|app|features?|tools?|screens?|header|menu|fonts?|bugs?|yourself|sections?|sliders?|box(es)?|ui|interface|your (skin|look|body|prompt|skills?))\b/i;
 const JOB_BIG=/\b(big|bigger|huge|whole|entire|rebuild|overhaul|redesign|restructure|from scratch|new (tab|panel|page|room|section|feature|system|screen|mode))\b/i;
