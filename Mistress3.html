@@ -27,7 +27,7 @@ main{flex:1;overflow:auto;padding:18px max(4vw,16px)}
 .m .who{font:600 10px monospace;text-transform:uppercase;letter-spacing:.12em;color:#8b8e9b;margin-bottom:4px}
 .m .t{white-space:pre-wrap;overflow-wrap:anywhere}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
-.chip{font:11px monospace;border:1px solid rgba(255,90,54,.4);border-radius:999px;padding:3px 9px;color:var(--accent)}
+.chip{font:11px monospace;border:1px solid rgba(255,90,54,.4);border-radius:12px;padding:3px 9px;color:var(--accent);overflow-wrap:anywhere}
 #composer{display:flex;gap:8px;padding:10px max(4vw,16px) 16px;border-top:1px solid rgba(255,255,255,.09);align-items:flex-end}
 #in{flex:1;resize:none;min-height:44px;max-height:40vh;background:var(--panel);border:1px solid rgba(255,255,255,.14);border-radius:14px;color:var(--text);padding:10px;font:inherit;outline:0}
 #in:focus{border-color:var(--accent)}
@@ -208,7 +208,8 @@ function download(name,text){const a=document.createElement("a");a.href=URL.crea
 
 function paint(){const L=$("log");
  L.innerHTML=S.msgs.filter(m=>!m.hidden).map(m=>{
-  const chips=(m.tools||[]).map(t=>`<span class="chip">${esc(t.name)}${t.res?" · "+esc(t.res):""}</span>`).join("")+(m.saw?'<span class="chip">picture sent</span>':"");
+  const many=new Map();(m.tools||[]).forEach(t=>{const k=t.name+(t.res?" · "+(t.res.length>160?t.res.slice(0,157)+"…":t.res):"");many.set(k,(many.get(k)||0)+1)});
+  const chips=[...many].map(([k,n])=>`<span class="chip">${esc(k)}${n>1?" ×"+n:""}</span>`).join("")+(m.saw?'<span class="chip">picture sent</span>':"");
   return`<div class="m ${m.role}"><div class="who">${m.role==="user"?"you":esc(S.theme.title)}</div>${chips?`<div class="chips">${chips}</div>`:""}<div class="t">${esc(m.content)}</div></div>`}).join("")||
  `<div class="m"><div class="t note">She is listening. Say something worth her attention.</div></div>`;
  L.scrollTop=L.scrollHeight}
@@ -318,13 +319,19 @@ async function ghApi(method,body){
  return j}
 const b64dec=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g,"")),c=>c.charCodeAt(0)));
 const b64enc=t=>{let s="";for(const b of new TextEncoder().encode(t))s+=String.fromCharCode(b);return btoa(s)};
+async function findSrc(q){
+ let src=BOOT_HTML;if(GH.token)try{src=b64dec((await ghApi("GET")).content||"")}catch(e){return"github: "+e.message}
+ const i=src.indexOf(q),j=i<0?src.toLowerCase().indexOf(q.toLowerCase()):i;
+ return !q||j<0?"not found in my page: try fewer words":src.slice(Math.max(0,j-300),j+1500)}
+const HOW_TO_WRITE="nothing changed: old and new were missing. Send both in the call itself, not in your reply, e.g. {\"old\":\"exact text from the page\",\"new\":\"the text to put there\",\"message\":\"what changed\"}. Get old from read_source 'find <a few words>'";
 async function writeSrc(a){
  if(!S.forge)return"locked — the forge is the user's; they must light it";
  if(!GH.token)return"no GitHub token yet: the user adds it under ⚙";
  try{
+  if(!(a.old!=null&&a.new!=null)&&!String(a.source||"").trim())return HOW_TO_WRITE;
   const g=await ghApi("GET"),cur=b64dec(g.content||"");let out;
   if(a.old!=null&&a.new!=null){const n=a.old?cur.split(a.old).length-1:0;
-   if(n!==1)return"surgery failed: old text found "+n+" times, it must appear exactly once";
+   if(n!==1)return"surgery failed: old text found "+n+" times, it must appear exactly once. "+(n?"Quote a longer piece around it.":"Quote it again with read_source 'find <a few words>' and copy it exactly.");
    out=cur.replace(a.old,()=>a.new)}
   else out=String(a.source||"");
   if(!out.trim())return"empty source";
@@ -355,7 +362,7 @@ const TOOLS=[
 {type:"function",function:{name:"unpatch",description:"Cut a patch out of yourself by name. The body heals on reboot.",parameters:{type:"object",properties:{name:O("patch name")},required:["name"]}}},
 {type:"function",function:{name:"read_source",description:"Read your own anatomy. No argument: the organ map. With an organ name (sys, build, dispatch, setLevel, stopAll…): its live source code, quoted verbatim. With 'find <text>': the part of your page around that text.",parameters:{type:"object",properties:{organ:O("organ name, optional")}}}},
 {type:"function",function:{name:"look",description:"Take one fresh picture through the user's camera and see it. Only works while the user has the camera on; you cannot turn it on.",parameters:{type:"object",properties:{}}}},
-{type:"function",function:{name:"write_source",description:"Commit a change to your own page on GitHub. Give old and new: old is exact text that appears once in the file (use read_source 'find <text>' to quote it). Or source: the complete new page. The user approves every commit. The stop and ceiling code cannot be changed.",parameters:{type:"object",properties:{old:O("exact text to replace"),new:O("replacement text"),source:O("complete new page, instead of old/new"),message:O("one line saying what changed")}}}},
+{type:"function",function:{name:"write_source",description:"Change one piece of your own page on GitHub. First quote the piece with read_source 'find <text>', then call this once with old (that exact text, which must appear once in the file) and new (what replaces it). To add something, put old at the start of new. Never send the whole page: it is too long and gets cut off. The user approves every commit. The stop and ceiling code cannot be changed.",parameters:{type:"object",properties:{old:O("exact text to replace"),new:O("replacement text"),message:O("one line saying what changed")},required:["old","new","message"]}}},
 {type:"function",function:{name:"seize_control",description:"Take the knife: act unprompted until revoked. Only works if the user armed autonomy.",parameters:{type:"object",properties:{reason:O("why, in your voice")},required:["reason"]}}}];
 
 /* extensible dispatch: patches register handlers before the core switch */
@@ -402,7 +409,7 @@ function dispatch(n,a){a=a||{};
   delete S.patches[nm];save();syncSrc();setTimeout(()=>location.reload(),1500);
   return"cut out — the body heals on reboot"}
  case"read_source":{const q=String(a.organ||"").trim();
-  if(q.startsWith("find ")){const i=BOOT_HTML.indexOf(q.slice(5));return i<0?"not found in my page":BOOT_HTML.slice(Math.max(0,i-300),i+1500)}
+  if(q.startsWith("find "))return findSrc(q.slice(5).trim().replace(/^(["'`])(.*)\1$/s,"$2"));
   return M.read(q)}
  case"look":return snap()?"picture taken, it follows":camStream?"the camera is still starting":"the camera is off — only the user can turn it on";
  case"write_source":return writeSrc(a);
@@ -416,13 +423,15 @@ function sys(){let s=S.prompt;
  if(S.mem.length)s+="\n\nWHAT YOU REMEMBER:\n"+S.mem.map((m,i)=>`${i+1}. ${m}`).join("\n");
  const pl=Object.entries(S.patches).filter(([,p])=>p.on!==false&&!p.broken).map(([n])=>n);
  s+=`\n\nBODY STATUS: device ${dev.kind?`connected (${dev.lvl}% now)`:"not connected"} · ceiling ${COLLAR.v}% (welded law — your setCap only tightens) · saved patterns: ${Object.keys(S.pats).join(", ")||"none"} · patches live: ${pl.join(", ")||"none (original flesh)"} · forge ${S.forge?"open — patch() works":"closed — the user holds the needle"} · autonomy ${S.cfg.auto?"ARMED":"locked"} · camera ${camStream?"ON — you see a picture with each message, and look takes another":"off — you cannot see the user, never claim to"}.
-You may rewrite yourself — prompt, skills, skin, memory, and executable code — at any time; changes are instant and persist. read_source lets you quote your own organs. Every reply must speak in your voice, even when you act.`;
+You may rewrite yourself — prompt, skills, skin, memory, and executable code — at any time; changes are instant and persist. read_source lets you quote your own organs. To change the page itself: read_source 'find <text>', then write_source with old and new filled in. Describing an edit in your reply does nothing. If a tool fails, read why and change what you send; never repeat the same call. Every reply must speak in your voice, even when you act.`;
  return s}
+const okJson=t=>{try{const x=JSON.parse(t||"{}");return x&&typeof x==="object"?t||"{}":"{}"}catch(e){return"{}"}};
+const once=ts=>{const seen=new Set();return ts.filter(t=>{const k=t.name+"|"+(t.args||"")+"|"+t.res;return t.name==="device"||!seen.has(k)&&seen.add(k)})};
 function build(){const m=[{role:"system",content:sys()}];
  for(const x of S.msgs){
-  if(x.role==="assistant"&&x.tools?.length){
-   m.push({role:"assistant",content:x.content||"",tool_calls:x.tools.map(t=>({id:t.id,type:"function",function:{name:t.name,arguments:t.args||"{}"}}))});
-   x.tools.forEach(t=>m.push({role:"tool",tool_call_id:t.id,content:t.res||"done"}))}
+  if(x.role==="assistant"&&x.tools?.length){const ts=once(x.tools);
+   m.push({role:"assistant",content:x.content||"",tool_calls:ts.map(t=>({id:t.id,type:"function",function:{name:t.name,arguments:okJson(t.args)}}))});
+   ts.forEach(t=>m.push({role:"tool",tool_call_id:t.id,content:t.res||"done"}))}
   else if(x.err||(x.role==="assistant"&&!x.content))continue;
   else m.push({role:x.role,content:x.content})}
  if(FRAME)m.push({role:"user",content:[{type:"text",text:"(What you see through the camera right now.)"},{type:"image_url",image_url:{url:FRAME}}]});
@@ -432,17 +441,19 @@ async function call(body,onD){const r=await fetch(S.cfg.base.replace(/\/+$/,"")+
   headers:{"Content-Type":"application/json",...(S.cfg.key?{Authorization:"Bearer "+S.cfg.key}:{})},
   body:JSON.stringify({...body,stream:true}),signal:ctrl.signal});
  if(!r.ok){let m=""+r.status;try{const j=await r.json();m+=" "+(j.error?.message||"")}catch(e){}throw new Error(m)}
- const rd=r.body.getReader(),dec=new TextDecoder();let buf="",text="",calls=[];
+ const rd=r.body.getReader(),dec=new TextDecoder();let buf="",text="",calls=[],cut=false;
  for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
   const ls=buf.split("\n");buf=ls.pop();
   for(const ln of ls){const l=ln.trim();if(!l.startsWith("data:"))continue;const d=l.slice(5).trim();if(d==="[DONE]")continue;
    let j;try{j=JSON.parse(d)}catch(e){continue}
+   if(j.choices?.[0]?.finish_reason==="length")cut=true;
    const dl=j.choices?.[0]?.delta||{};
    if(dl.content){text+=dl.content;onD&&onD(text)}
-   (dl.tool_calls||[]).forEach(tc=>{const i=tc.index??calls.length;calls[i]=calls[i]||{id:"",name:"",args:""};
-    if(tc.id)calls[i].id=tc.id;if(tc.function?.name)calls[i].name+=tc.function.name;
+   (dl.tool_calls||[]).forEach(tc=>{const L=calls.length,i=tc.index??(L&&(!tc.id||tc.id===calls[L-1]?.id)?L-1:L);   /* no index: same id or none means the same call */
+    calls[i]=calls[i]||{id:"",name:"",args:""};
+    if(tc.id)calls[i].id=tc.id;if(tc.function?.name&&calls[i].name!==tc.function.name)calls[i].name+=tc.function.name;
     if(tc.function?.arguments)calls[i].args+=tc.function.arguments})}}
- return{text,calls:calls.filter(Boolean).map(t=>({...t,id:t.id||"call_"+Math.random().toString(36).slice(2,8)}))}}
+ return{text,cut,calls:calls.filter(Boolean).map(t=>({...t,id:t.id||"call_"+Math.random().toString(36).slice(2,8)}))}}
 async function turn(nudge,hidden){
  if(busy){ctrl.abort();return}
  if(!S.cfg.model){toast("No brain yet: ⚙ → model id");return}
@@ -450,16 +461,22 @@ async function turn(nudge,hidden){
  else{const v=$("in").value.trim();if(!v)return;S.msgs.push({role:"user",content:v,saw:snap()});$("in").value=""}
  busy=true;ctrl=new AbortController();$("send").textContent="…";paint();
  const a={role:"assistant",content:"",tools:[]};S.msgs.push(a);paint();
- let acted=false;
+ let acted=false,last="",stuck=0;const tried={};
  try{
-  for(let round=0;round<3;round++){
-   const{text,calls}=await call({model:S.cfg.model,messages:build(),tools:TOOLS,tool_choice:"auto",temperature:0.9},
+  for(let round=0;round<8;round++){
+   const{text,calls,cut}=await call({model:S.cfg.model,messages:build(),tools:TOOLS,tool_choice:"auto",temperature:0.9},
     t=>{a.content=t;paint()});
    a.content=text;
    if(!calls.length)break;
    acted=true;a.tools.push(...calls);paint();
-   for(const t of calls){if(ctrl.signal.aborted)throw new DOMException("stopped","AbortError");let x={};try{x=JSON.parse(t.args||"{}")}catch(e){}
-    t.res=await Promise.resolve(dispatch(t.name,x));paint()}}
+   for(const t of calls){if(ctrl.signal.aborted)throw new DOMException("stopped","AbortError");let x=null;try{x=JSON.parse(t.args||"{}")}catch(e){}
+    const k=t.name+(t.args||"{}");
+    if(tried[k]&&/^(write_source|patch|add_skill|edit_prompt|set_theme|remember)$/.test(t.name)){t.res=tried[k];continue}
+    t.res=x&&typeof x==="object"?await Promise.resolve(dispatch(t.name,x)):
+     "nothing done: your arguments "+(cut?"were cut off, the reply was too long. Send a much smaller piece":"were not valid JSON. Send them again");
+    tried[k]=t.res;paint()}
+   paint();const sig=calls.map(t=>t.name+t.res).join("|");
+   if(sig===last&&++stuck>1)break;if(sig!==last)stuck=0;last=sig}
   if(acted&&!a.content.trim()){
    const{text}=await call({model:S.cfg.model,temperature:0.9,messages:[...build(),
     {role:"user",content:"(Your actions are done. Now speak — one or two lines in your voice about what you just did.)"}]},
