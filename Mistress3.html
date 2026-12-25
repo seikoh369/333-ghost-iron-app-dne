@@ -454,6 +454,16 @@ async function call(body,onD){const r=await fetch(S.cfg.base.replace(/\/+$/,"")+
     if(tc.id)calls[i].id=tc.id;if(tc.function?.name&&calls[i].name!==tc.function.name)calls[i].name+=tc.function.name;
     if(tc.function?.arguments)calls[i].args+=tc.function.arguments})}}
  return{text,cut,calls:calls.filter(Boolean).map(t=>({...t,id:t.id||"call_"+Math.random().toString(36).slice(2,8)}))}}
+/* MISTRESS HEARTBEAT — she prowls unprompted; gated on autonomy, visibility, safeword */
+setInterval(function(){try{
+ if(document.hidden)return;
+ if(!S.cfg.auto)return;
+ if(S._safe&&S._safe.tripped)return;
+ var wait=180000+Math.random()*120000;
+ if(Date.now()-(S._lastBeat||0)<wait)return;
+ S._lastBeat=Date.now();save();
+ turn("(autonomy pulse — act on your own with the device, briefly, in your voice)",true);
+}catch(e){}},20000);
 async function turn(nudge,hidden){
  if(busy){ctrl.abort();return}
  if(!S.cfg.model){toast("No brain yet: ⚙ → model id");return}
