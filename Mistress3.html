@@ -429,7 +429,7 @@ async function turn(nudge,hidden){
    a.content=text;
    if(!calls.length)break;
    acted=true;a.tools.push(...calls);paint();
-   for(const t of calls){let x={};try{x=JSON.parse(t.args||"{}")}catch(e){}
+   for(const t of calls){if(ctrl.signal.aborted)throw new DOMException("stopped","AbortError");let x={};try{x=JSON.parse(t.args||"{}")}catch(e){}
     t.res=await Promise.resolve(dispatch(t.name,x));paint()}}
   if(acted&&!a.content.trim()){
    const{text}=await call({model:S.cfg.model,temperature:0.9,messages:[...build(),
@@ -527,7 +527,7 @@ document.querySelectorAll("[data-pat]").forEach(b=>b.onclick=()=>setPat(+b.datas
 $("seqRun").onclick=()=>{const list=$("seqT").value.split(/[;\n]+/).map(s=>s.trim().split(/[\s,]+/).map(Number))
  .filter(s=>s.length>=2&&isFinite(s[0])&&isFinite(s[1]));
  list.length?runSeq(list):toast("Steps like: 40 1200 · 70 900")};
-$("stopBtn").onclick=()=>stopAll("Stopped. The law holds.");
+$("stopBtn").onclick=()=>{ctrl?.abort();stopAll("Stopped. The law holds.")};
 $("composer").onsubmit=e=>{e.preventDefault();turn()};
 $("in").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("composer").requestSubmit()}};
 $("auto").checked=S.cfg.auto;$("knife").classList.toggle("on",S.cfg.auto);
