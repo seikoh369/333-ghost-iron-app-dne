@@ -160,6 +160,8 @@ M.S.skills.push({name:"flesh",content:"I am load-bearing.",on:true}); M.save();'
  <label>Talking: model ID</label><input type="text" id="cfgModel">
  <label>Her code: model ID (empty = the talking model)</label><input type="text" id="cfgCode">
  <label>Big jobs: model ID (empty = the code model)</label><input type="text" id="cfgBig">
+ <label>Vision: model ID (empty = the talking model)</label><input type="text" id="cfgVision" placeholder="provider/model-with-image-input">
+ <p class="note">Vision is used for camera frames when the camera is on. It must accept image input; tool support is still required for her to act. It cannot see inside cross-origin video embeds.</p>
  <p class="note">Each box can hold several, with commas between: the first is used, the next steps in if it fails. Big jobs start when you ask for something big, when a message starts with "big:", or when the code model gets stuck on something you asked for. Never on her own.</p>
  <button id="brainTest" style="margin-top:10px">Test her brain</button> <p class="note" id="brainOut" style="white-space:pre-line">Two tiny requests per model, to check each can use her tools. Nothing is carried out.</p>
  <p class="note" id="scores" style="white-space:pre-line"></p><button id="scoreX">Clear the scores</button>
