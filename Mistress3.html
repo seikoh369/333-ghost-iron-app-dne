@@ -621,10 +621,12 @@ function build(plain,blind){const m=[{role:"system",content:sys()}];
   else m.push({role:x.role,content:x.content})}
  if(FRAME&&!blind)m.push({role:"user",content:[{type:"text",text:"(What you see through the camera right now.)"},{type:"image_url",image_url:{url:FRAME}}]});
  return m}
-async function call(body,onD){const r=await fetch(S.cfg.base.replace(/\/+$/,"")+"/chat/completions",
+async function call(body,onD){const route=body.route||roleRoutes("talk").find(r=>r.model===body.model);
+ if(!route?.base)throw new Error("No API base URL for "+(route?.routerName||"this router")+". Add it under ⚙ → Routers.");
+ const base=route.base.replace(/\/+$/,"");const r=await fetch(base+"/chat/completions",
  {method:"POST",referrerPolicy:"no-referrer",
-  headers:{"Content-Type":"application/json",...(S.cfg.key?{Authorization:"Bearer "+S.cfg.key}:{})},
-  body:JSON.stringify({...body,stream:true,...(/(^|\/\/|\.)openrouter\.ai/.test(S.cfg.base)?{usage:{include:true}}:{})}),signal:ctrl.signal});
+  headers:{"Content-Type":"application/json",...(route.key?{Authorization:"Bearer "+route.key}:{})},
+  body:JSON.stringify({...body,route:undefined,stream:true,...(/(^|\/\/|\.)openrouter\.ai/.test(base)?{usage:{include:true}}:{})}),signal:ctrl.signal});
  if(!r.ok){let m=""+r.status;try{const j=await r.json();m+=" "+(j.error?.message||"")}catch(e){}throw Object.assign(new Error(m),{status:r.status})}
  const rd=r.body.getReader(),dec=new TextDecoder();let buf="",text="",calls=[],cut=false;
  for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
