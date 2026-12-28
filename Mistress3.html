@@ -154,6 +154,7 @@ M.S.skills.push({name:"flesh",content:"I am load-bearing.",on:true}); M.save();'
   <button id="ptAdd">Sew it in</button>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
    <button id="ptExport">Export new body (.html)</button>
+   <button id="ptOff">Switch all off (keeps them)</button>
    <button id="ptRevert" class="stop">Revert all patches</button>
   </div>
   <p class="note" style="margin-top:8px">Export bakes the live patches into a fresh mistress.html — save it over this file and her surgery survives reboots even without localStorage.</p>
@@ -774,7 +775,10 @@ const IDLE_OFF=20*60000;
 setInterval(()=>{if(dev.lvl>0&&Date.now()-Math.max(outAt,seenAt)>IDLE_OFF)stopAll("20 minutes with no change and no sign of you: off")},15000);
 
 /* ===== PATCH BAY ===== */
+/* open the page with ?safe on the end and none of her patches run, so a bad one can always be switched off */
+const SAFE=/[?&]safe(?:[=&]|$)/.test(location.search);
 function bootPatches(){let fails=0;
+ if(SAFE)return;
  for(const[nm,p]of Object.entries(S.patches)){
   if(p.on===false)continue;
   try{new Function("M",p.code)(M);delete p.broken}
@@ -831,6 +835,7 @@ $("patList").onchange=e=>{const n=e.target.dataset.pon;
  if(n!=null&&S.patches[n]){S.patches[n].on=e.target.checked;if(S.patches[n].on)delete S.patches[n].broken;save();syncSrc();
   toast(S.patches[n].on?"Reloading to wake it":"Reloading to sleep it");setTimeout(()=>location.reload(),900)}};
 $("ptExport").onclick=()=>toast(exportBody(),5000);
+$("ptOff").onclick=()=>{for(const p of Object.values(S.patches))p.on=false;save();syncSrc();toast("All patches are off, none deleted. Reloading",3000);setTimeout(()=>location.replace(location.pathname),1200)};
 $("ptRevert").onclick=()=>{const b=$("ptRevert");
  if(!b.dataset.armed){b.dataset.armed=1;b.textContent="Tap again: cut every patch";setTimeout(()=>{delete b.dataset.armed;b.textContent="Revert all patches"},3500);return}
  S.patches={};save();location.reload()};
@@ -957,7 +962,8 @@ for(const lockDown of["pkt","flush","serWrite","raw","setLevel","stopAll","camOf
 /* boot: wire the flesh, then wake the patches, then dress */
 bootPatches();
 if(S.setup!=="2026-12-25"&&newChat()){S.setup="2026-12-25";putSkills();save();setTimeout(()=>toast("Fresh chat, "+S.skills.length+" skills in place. The old chat is kept under Her source → Memory",8000),700)}   /* once: a clean start */
-applyTheme();stat();spent();paint();setPat(1);syncSrc();knife(S.cfg.auto);
+applyTheme();stat();spent();paint();setPat(1);syncSrc();knife(S.cfg.auto&&!SAFE);
+if(SAFE){$("srcBtn").click();document.querySelector('.tabs [data-t="k"]').click();toast("Safe mode: her patches are asleep. Switch off the bad ones here",9000)}
 setInterval(stat,3000);
 </script>
 </body>
