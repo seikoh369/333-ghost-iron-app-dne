@@ -1,0 +1,11 @@
+{
+  "t": 1798482027823,
+  "agent": "laptop",
+  "agentId": "2758335e-fdd5-49c9-a806-f850058bc9ed",
+  "cwd": "/home/max",
+  "capabilities": [
+    "read",
+    "write",
+    "run"
+  ]
+}
