@@ -158,6 +158,9 @@ M.S.skills.push({name:"flesh",content:"I am load-bearing.",on:true}); M.save();'
  <label>Routers — each keeps its own base URL and API key</label>
  <div id="routerList"></div><button type="button" id="routerAdd">Add router</button>
  <p class="note">Use an OpenAI-compatible API base such as https://router.example/v1. Sapient Directive is included; paste its actual endpoint and key. Keys stay in this browser and are sent only to their own router.</p>
+ <p class="note">Protocol: chat completions is the default. Choose Responses for newer agent-style APIs that expose /responses instead of /chat/completions. Ping probes a router's reachability without spending a token.</p>
+ <label>Local relay (optional)</label><input type="text" id="cfgRelay" placeholder="http://localhost:8787">
+ <p class="note">When a site refuses browser reads, my reader retries through your relay before giving up. Nothing is routed there unless the direct door fails.</p>
  <label>Assignments — choose a router, then model IDs with commas for fallbacks</label>
  <div id="roleRoutes"></div>
  <p class="note">Talking, code, big jobs and vision can use different routers concurrently. An empty assignment falls back in this order: vision → talking; code → talking; big jobs → code → talking. Vision needs image input and tool support.</p>
