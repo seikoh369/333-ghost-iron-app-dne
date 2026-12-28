@@ -1,42 +1,17 @@
 [
   {
-    "id": "4ffc3702-c9a6-4f1b-9692-32161206c56d",
+    "id": "a6225433-1d04-44da-87db-6a6bd1a12c44",
     "kind": "run",
-    "title": "Inspect served body persistence",
+    "title": "Verify both committed repairs on GitHub",
     "payload": {
       "argv": [
         "python3",
         "-c",
-        "import urllib.request,re,json; s=urllib.request.urlopen('https://raw.githubusercontent.com/seikoh369/333-ghost-iron-app-dne/main/Mistress3.html').read().decode(); m=re.search(r'<script type=\"application/json\" id=\"baked-patches\">([\\s\\S]*?)</script>',s); p=json.loads(m.group(1)) if m else {}; print('bytes',len(s)); print('baked patches',list(p)); print('bureau in core', 'mistress-bureau' in s.split('<script type=\"application/json\" id=\"baked-patches\">')[0]); print('baked bureau bytes',len(p.get('the_bureau',{}).get('code',''))); print('baked cloud bytes',len(p.get('cloud_hand',{}).get('code','')))"
+        "import urllib.request; s=urllib.request.urlopen('https://raw.githubusercontent.com/seikoh369/333-ghost-iron-app-dne/main/Mistress3.html').read().decode(); print('network retries', 'network&&tries<3' in s); print('baked merge', 'Object.assign(JSON.parse(b.textContent),S.patches)' in s); print('bytes',len(s))"
       ]
     },
-    "status": "done",
-    "createdAt": 1798482507165,
-    "updatedAt": 1798482507165,
-    "claimedBy": "2758335e-fdd5-49c9-a806-f850058bc9ed",
-    "claimedAt": 1798482513492,
-    "output": "Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n  File \"/usr/lib/python3.12/json/__init__.py\", line 346, in loads\n    return _default_decoder.decode(s)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/json/decoder.py\", line 337, in decode\n    obj, end = self.raw_decode(s, idx=_w(s, 0).end())\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/json/decoder.py\", line 355, in raw_decode\n    raise JSONDecodeError(\"Expecting value\", s, err.value) from None\njson.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)\n",
-    "exitCode": 1,
-    "completedAt": 1798482516450
-  },
-  {
-    "id": "d0cbea66-d669-4511-8c72-9c188525b46e",
-    "kind": "run",
-    "title": "Verify laptop Python runtime",
-    "payload": {
-      "argv": [
-        "python3",
-        "-c",
-        "import sys,requests; print(sys.version.split()[0]); print('requests',requests.__version__)"
-      ]
-    },
-    "status": "done",
-    "createdAt": 1798482509448,
-    "updatedAt": 1798482509448,
-    "claimedBy": "2758335e-fdd5-49c9-a806-f850058bc9ed",
-    "claimedAt": 1798482521649,
-    "output": "3.12.3\nrequests 2.31.0\n",
-    "exitCode": 0,
-    "completedAt": 1798482523468
+    "status": "queued",
+    "createdAt": 1798482609951,
+    "updatedAt": 1798482609951
   }
 ]
