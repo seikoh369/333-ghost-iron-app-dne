@@ -596,7 +596,7 @@ let nowModel="";const DOWN={};                                     /* a model th
 const CODE_TOOLS=/^(write_source|patch)$/,SAVED=/^(committed|sewn in)/,NOT_ITS_FAULT=/^(locked|no GitHub token|the user|github: 40[134]|nothing changed: old and new are the same)/;
 let SCORE={};try{SCORE=JSON.parse(localStorage.getItem("mistress-models")||"{}")||{}}catch(e){}
 function score(id,k,n=1){if(!id)return;const o=SCORE[id]??={turns:0,saved:0,refused:0,usd:0};o[k]+=n;try{localStorage.setItem("mistress-models",JSON.stringify(SCORE))}catch(e){}}
-function showScores(){$("scores").textContent=Object.entries(SCORE).map(([id,o])=>short(id)+": "+o.turns+" repl"+(o.turns===1?"y":"ies")+" · edits "+o.saved+" worked, "+o.refused+" refused · $"+o.usd.toFixed(3)).join("\n")||"No scores yet: how each model does will show here."}
+function showScores(){$("scores").textContent=Object.entries(SCORE).map(([id,o])=>{const name=id.includes("\n")?(S.cfg.routers.find(r=>r.id===id.split("\n")[0])?.name||id.split("\n")[0])+" / "+short(id.split("\n").pop()):short(id);return name+": "+o.turns+" repl"+(o.turns===1?"y":"ies")+" · edits "+o.saved+" worked, "+o.refused+" refused · $"+o.usd.toFixed(3)}).join("\n")||"No scores yet: how each model does will show here."}
 const NOTOOLS=new Set();                                      /* models that turned out not to take tools */
 function sys(){let s=S.prompt+"\n\n"+DRIVE;
  const on=S.skills.filter(x=>x.on!==false);
