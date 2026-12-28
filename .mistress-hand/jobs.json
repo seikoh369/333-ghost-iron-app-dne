@@ -1,0 +1,15 @@
+[
+  {
+    "id": "d29b4c1f-46f9-475b-9d58-bd26b0ef685f",
+    "kind": "run",
+    "title": "Connection test",
+    "payload": {
+      "argv": [
+        "pwd"
+      ]
+    },
+    "status": "queued",
+    "createdAt": 1798482038024,
+    "updatedAt": 1798482038024
+  }
+]
