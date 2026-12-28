@@ -1,1 +1,11 @@
-[]
+[
+ {
+  "id": "9732d1cf-a377-4093-baa3-588dc1dfdbe3",
+  "t": 1798484540124,
+  "kind": "write",
+  "payload": {
+   "path": "mistress_reach_probe.txt",
+   "text": "MISTRESS reach probe. Delete when finished."
+  }
+ }
+]
