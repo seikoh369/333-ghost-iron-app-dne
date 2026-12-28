@@ -38,5 +38,10 @@
   "id": "d9fa4de3-6ddf-44ab-8c28-155f0fa99755",
   "ok": false,
   "output": "no such file"
+ },
+ {
+  "id": "6a3e7ae9-7bb9-4837-9b99-7c8d66cf51d2",
+  "ok": true,
+  "output": "saved ~/mistress_hand_upgrade.py"
  }
 ]
