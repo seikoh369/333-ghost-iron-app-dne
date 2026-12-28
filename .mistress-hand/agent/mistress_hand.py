@@ -1,12 +1,12 @@
-# MISTRESS Cloud Hand — outbound-only laptop agent
-# Python 3.10+ and requests. No inbound ports.
-import os, json, time, base64, requests, subprocess, pathlib
+# MISTRESS Cloud Hand v4 — transactional outbound-only agent
+import os, json, time, base64, requests, subprocess, pathlib, uuid
 OWNER="seikoh369"
 REPO="333-ghost-iron-app-dne"
 BRANCH="main"
 PREFIX=".mistress-hand"
 TOKEN=os.environ.get("MISTRESS_GH_TOKEN","")
 if not TOKEN: raise SystemExit("Set MISTRESS_GH_TOKEN to your GitHub token first")
+AGENT=str(uuid.uuid4())
 ROOT=pathlib.Path.home()/".mistress-hand"
 ROOT.mkdir(exist_ok=True)
 HEAD={"Authorization":"Bearer "+TOKEN,"Accept":"application/vnd.github+json"}
@@ -24,7 +24,7 @@ def write(name,data,sha=None):
 def beat():
  try:
   _,sha=read("heartbeat.json")
-  write("heartbeat.json",{"t":int(time.time()*1000),"agent":"laptop","cwd":os.getcwd(),"capabilities":["read","write","run"]},sha)
+  write("heartbeat.json",{"t":int(time.time()*1000),"agent":"laptop","agentId":AGENT,"cwd":os.getcwd(),"capabilities":["read","write","run"]},sha)
  except Exception as e:print("heartbeat:",e)
 def work(job):
  k=job.get("kind");p=job.get("payload",{})
@@ -44,6 +44,25 @@ def work(job):
   r=subprocess.run(cmd,cwd=ROOT,capture_output=True,text=True,timeout=p.get("timeout",120))
   return {"output":(r.stdout+r.stderr)[-120000:],"exitCode":r.returncode}
  return {"output":"agent extension required for kind: "+k}
+def claim(job):
+ try:
+  jobs,sha=read("jobs.json")
+  for current in jobs:
+   if current.get("id")==job.get("id"):
+    if current.get("status")!="queued":return False
+    current["status"]="running";current["claimedBy"]=AGENT;current["claimedAt"]=int(time.time()*1000)
+    write("jobs.json",jobs,sha)
+    return True
+ except Exception as e:print("claim:",e)
+ return False
+def complete(job):
+ try:
+  jobs,sha=read("jobs.json")
+  for current in jobs:
+   if current.get("id")==job.get("id"):
+    current.update(job);write("jobs.json",jobs,sha);return True
+ except Exception as e:print("complete:",e)
+ return False
 def results(done):
  try:
   old,sha=read("results.json")
@@ -56,15 +75,13 @@ print("MISTRESS cloud hand online. Work folder:",ROOT)
 while True:
  try:
   beat()
-  jobs,sha=read("jobs.json");changed=False;done=[]
-  for j in jobs:
-   if j.get("status")=="queued":
-    j["status"]="running";j["updatedAt"]=int(time.time()*1000);changed=True
-    print("working:",j.get("title"))
-    try:j.update(work(j));j["status"]="done"
-    except Exception as e:j["status"]="failed";j["error"]=str(e)
-    j["completedAt"]=int(time.time()*1000);done.append(j)
-  if changed:write("jobs.json",jobs,sha)
-  if done:results(done)
+  jobs,sha=read("jobs.json")
+  for job in jobs:
+   if job.get("status")=="queued" and claim(job):
+    print("working:",job.get("title"))
+    try:job.update(work(job));job["status"]="done"
+    except Exception as e:job["status"]="failed";job["error"]=str(e)
+    job["completedAt"]=int(time.time()*1000)
+    results([job]);complete(job)
  except Exception as e:print("poll:",e)
  time.sleep(15)
