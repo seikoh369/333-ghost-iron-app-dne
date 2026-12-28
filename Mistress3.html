@@ -835,7 +835,7 @@ $("brainTest").onclick=async()=>{const out=$("brainOut");if(busy){toast("Wait fo
    const{calls}=await call({route,model:id,temperature:.2,tools:TOOLS,tool_choice:"auto",messages:[{role:"system",content:"You control an app through tools. Answer the request with exactly one tool call and the right arguments."},{role:"user",content:q}]});
    const got=calls.map(c=>{let x=null;try{x=JSON.parse(c.args||"{}")}catch(e){}return{name:c.name,x:x||{}}});
    got.some(right)?good++:bad.push(got.length?"sent "+got.map(c=>c.name+" "+JSON.stringify(c.x)).join(", ").slice(0,160):"used no tool")}
-   NOTOOLS.delete(id);delete DOWN[id];
+   NOTOOLS.delete(key);delete DOWN[key];
    say(good===2?"2 of 2, it can use her tools":good+" of 2, she will struggle with it. It "+bad.join("; and "))}
   catch(e){if(e.name==="AbortError"){say("stopped");break}say(/tool|function/i.test(e.message)?"can't use tools at all, pick another":"couldn't test: "+why(e))}}
  showScores();
