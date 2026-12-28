@@ -1,20 +1,17 @@
 [
   {
-    "id": "d29b4c1f-46f9-475b-9d58-bd26b0ef685f",
+    "id": "c6b97615-4280-4e59-a9b4-01cf112592cf",
     "kind": "run",
-    "title": "Connection test",
+    "title": "Diagnose laptop Python environment",
     "payload": {
       "argv": [
-        "pwd"
+        "python",
+        "-c",
+        "import sys,requests; print(sys.version); print('requests',requests.__version__)"
       ]
     },
-    "status": "done",
-    "createdAt": 1798482038024,
-    "updatedAt": 1798482038024,
-    "claimedBy": "2758335e-fdd5-49c9-a806-f850058bc9ed",
-    "claimedAt": 1798482049123,
-    "output": "/home/max/.mistress-hand\n",
-    "exitCode": 0,
-    "completedAt": 1798482050784
+    "status": "queued",
+    "createdAt": 1798482404958,
+    "updatedAt": 1798482404958
   }
 ]
