@@ -13,5 +13,10 @@
   "id": "dc4bd956-7146-4c47-8a82-7f0246e35b55",
   "ok": true,
   "output": "saved mistress_reach_probe.txt"
+ },
+ {
+  "id": "ea734a1c-0a73-4f3a-9c76-1e8645356e2c",
+  "ok": false,
+  "output": "no such file"
  }
 ]
