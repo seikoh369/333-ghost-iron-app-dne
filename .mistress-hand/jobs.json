@@ -10,8 +10,10 @@
         "import urllib.request; s=urllib.request.urlopen('https://raw.githubusercontent.com/seikoh369/333-ghost-iron-app-dne/main/Mistress3.html').read().decode(); print('network retries', 'network&&tries<3' in s); print('baked merge', 'Object.assign(JSON.parse(b.textContent),S.patches)' in s); print('bytes',len(s))"
       ]
     },
-    "status": "queued",
+    "status": "running",
     "createdAt": 1798482609951,
-    "updatedAt": 1798482609951
+    "updatedAt": 1798482609951,
+    "claimedBy": "2758335e-fdd5-49c9-a806-f850058bc9ed",
+    "claimedAt": 1798482619642
   }
 ]
