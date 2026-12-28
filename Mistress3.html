@@ -794,7 +794,21 @@ $("forge").onchange=e=>{S.forge=e.target.checked;save();$("forgeWarn").classList
  toast(S.forge?"The forge is lit":"The forge is cold — the needle is yours")};
 
 /* ===== brain settings ===== */
-$("setBtn").onclick=()=>{$("cfgBase").value=S.cfg.base;$("cfgKey").value=S.cfg.key;$("cfgModel").value=S.cfg.model;$("cfgCode").value=S.cfg.code;$("cfgBig").value=S.cfg.big;$("cfgVision").value=S.cfg.vision||"";showScores();$("cfgLimit").value=S.cfg.limit;$("cfgAway").value=S.cfg.away;
+function renderRouters(){
+ $("routerList").innerHTML=S.cfg.routers.map((r,i)=>`<div class="sk" data-ri="${i}" style="display:block"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="text" data-rf="name" value="${esc(r.name)}" placeholder="Router name" style="flex:1 1 140px;width:auto"><button type="button" data-rdel="${i}"${S.cfg.routers.length<2?" disabled":""}>Remove</button></div><label>API base URL</label><input type="text" data-rf="base" value="${esc(r.base)}" placeholder="https://…/v1"><label>API key</label><input type="password" data-rf="key" value="${esc(r.key)}" autocomplete="off"></div>`).join("");
+ const opts=S.cfg.routers.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join("");
+ $("roleRoutes").innerHTML=Object.entries(roleNames).map(([role,label])=>`<div class="sk" style="display:block"><b>${label}</b><label>Router</label><select data-role="${role}" data-k="router" style="width:100%;background:rgba(0,0,0,.45);color:var(--text);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:8px">${opts}</select><label>Model IDs</label><input type="text" data-role="${role}" data-k="models" value="${esc(S.cfg.roles[role]?.models||"")}" placeholder="${role==="vision"?"model-with-image-input":"provider/model, fallback/model"}"></div>`).join("");
+ $("roleRoutes").querySelectorAll("select[data-role]").forEach(s=>s.value=S.cfg.roles[s.dataset.role]?.router||S.cfg.routers[0].id)}
+function readRouters(){
+ const used=new Set();
+ S.cfg.routers=[...$("routerList").querySelectorAll("[data-ri]")].map((row,i)=>{const old=S.cfg.routers[i]||{},get=k=>row.querySelector(`[data-rf="${k}"]`).value.trim();
+  let id=old.id||routerId(get("name"));while(used.has(id))id+="-"+(i+1);used.add(id);
+  return{id,name:get("name")||"Router "+(i+1),base:get("base"),key:get("key")}});
+ $("roleRoutes").querySelectorAll("[data-role]").forEach(el=>{const role=el.dataset.role;S.cfg.roles[role]=S.cfg.roles[role]||{};S.cfg.roles[role][el.dataset.k]=el.value.trim()});
+ for(const role of Object.keys(roleNames))if(!S.cfg.routers.some(r=>r.id===S.cfg.roles[role].router))S.cfg.roles[role].router=S.cfg.routers[0].id}
+$("routerAdd").onclick=()=>{readRouters();let n=S.cfg.routers.length+1,id="router-"+n;while(S.cfg.routers.some(r=>r.id===id))id="router-"+(++n);S.cfg.routers.push({id,name:"Router "+n,base:"",key:""});renderRouters()};
+$("routerList").onclick=e=>{const i=e.target.dataset.rdel;if(i==null||S.cfg.routers.length<2)return;readRouters();S.cfg.routers.splice(+i,1);ensureBrainConfig();renderRouters()};
+$("setBtn").onclick=()=>{ensureBrainConfig();renderRouters();showScores();$("cfgLimit").value=S.cfg.limit;$("cfgAway").value=S.cfg.away;
  for(const[k,id]of Object.entries(GH_BOXES))$(id).value=GH[k];$("ghAuto").checked=GH.auto!==false;$("set").classList.add("on")};
 function saveGh(){for(const[k,id]of Object.entries(GH_BOXES))GH[k]=$(id).value.trim();GH.auto=$("ghAuto").checked;
  try{localStorage.setItem("mistress-github",JSON.stringify(GH))}catch(e){}}
