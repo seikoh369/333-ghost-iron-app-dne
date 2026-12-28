@@ -1,13 +1,5 @@
 [
  {
-  "id": "ea734a1c-0a73-4f3a-9c76-1e8645356e2c",
-  "t": 1798484905431,
-  "kind": "read",
-  "payload": {
-   "path": "mistress_hand.py"
-  }
- },
- {
   "id": "4b0cf7e2-bf28-480b-a955-0eb5979edf8e",
   "t": 1798485017446,
   "kind": "read",
@@ -83,6 +75,15 @@
   "kind": "read",
   "payload": {
    "path": "mistress_hand.py"
+  }
+ },
+ {
+  "id": "8e1af845-047f-41f2-bbd9-b36b8c8ad877",
+  "t": 1798489189250,
+  "kind": "write",
+  "payload": {
+   "path": "mistress_hand_upgrade.py",
+   "text": "#!/usr/bin/env python3\n\"\"\"MISTRESS hand v3 — wraps the existing hand, adds web_fetch and run.\nReads the original mistress_hand.py to extract BASE URL and protocol.\nNo guessing. No invented endpoints.\n\"\"\"\nimport os, sys, json, time, pathlib, urllib.request, urllib.parse, subprocess, re\n\n# Find the original hand script\nORIG = pathlib.Path.home() / \"mistress_hand.py\"\nif not ORIG.exists():\n    print(\"ERROR: ~/mistress_hand.py not found. Cannot extract protocol.\")\n    sys.exit(1)\n\n# Extract BASE URL from the original script\nsrc = ORIG.read_text()\nbase_match = re.search(r'BASE\\s*=\\s*[\"\\']([^\"\\']+)[\"\\']', src)\nif base_match:\n    BASE = base_match.group(1)\nelse:\n    # Try common patterns\n    base_match = re.search(r'(https?://[^\\s\"\\'<>]+vercel\\.app)', src)\n    if base_match:\n        BASE = base_match.group(1)\n    else:\n        print(\"ERROR: Could not find BASE URL in mistress_hand.py\")\n        sys.exit(1)\n\nprint(\"Extracted BASE:\", BASE)\n\nROOT = pathlib.Path(os.environ.get(\"MISTRESS_HAND_ROOT\", str(pathlib.Path.home()/\".mistress-hand\"))).expanduser().resolve()\nROOT.mkdir(parents=True, exist_ok=True)\nAPPROVE = os.environ.get(\"MISTRESS_HAND_APPROVE\", \"1\") != \"0\"\nWEB = os.environ.get(\"MISTRESS_HAND_WEB\", \"0\") == \"1\"\nCOMMANDS = {x.strip() for x in os.environ.get(\"MISTRESS_HAND_COMMANDS\", \"\").split(\",\") if x.strip()}\n\ndef api(method, path, body=None):\n    data = json.dumps(body).encode() if body is not None else None\n    req = urllib.request.Request(BASE+path, data=data,\n        headers={\"Content-Type\":\"application/json\"}, method=method)\n    r = urllib.request.urlopen(req, timeout=45)\n    raw = r.read()\n    return json.loads(raw) if raw else {}\n\ndef permitted(path):\n    p = pathlib.Path(path).expanduser()\n    if not p.is_absolute(): p = ROOT/p\n    p = p.resolve()\n    if p != ROOT and ROOT not in p.parents: raise ValueError(\"path outside permitted root\")\n    return p\n\ndef work(job):\n    action = job.get(\"action\") or job.get(\"do\")\n    if action == \"read\":\n        return {\"text\": permitted(job.get(\"path\", \".\")).read_text(errors=\"replace\")[:200000]}\n    if action == \"write\":\n        p = permitted(job.get(\"path\", \"\"))\n        if p == ROOT: raise ValueError(\"file path required\")\n        p.parent.mkdir(parents=True, exist_ok=True)\n        p.write_text(job.get(\"text\", \"\"))\n        return {\"text\": \"saved \"+job.get(\"path\", \"\")}\n    if action == \"web_fetch\":\n        if not WEB: raise ValueError(\"web disabled: set MISTRESS_HAND_WEB=1 when starting agent\")\n        url = job.get(\"url\", \"\")\n        u = urllib.parse.urlparse(url)\n        if u.scheme not in (\"http\", \"https\") or not u.hostname: raise ValueError(\"valid http/https URL required\")\n        req = urllib.request.Request(url, headers={\"User-Agent\":\"MistressHand/3\"}, method=\"GET\")\n        with urllib.request.urlopen(req, timeout=30) as r:\n            data = r.read(1048577)[:1048576]\n            return {\"text\": data.decode(r.headers.get_content_charset() or \"utf-8\", errors=\"replace\")}\n    if action == \"run\":\n        if not COMMANDS: raise ValueError(\"commands disabled: set MISTRESS_HAND_COMMANDS allowlist\")\n        argv = job.get(\"argv\", [])\n        if not isinstance(argv, list) or not argv or pathlib.Path(str(argv[0])).name not in COMMANDS:\n            raise ValueError(\"command not allowlisted\")\n        r = subprocess.run([str(x) for x in argv], cwd=str(ROOT), capture_output=True, text=True, timeout=min(int(job.get(\"timeout\",120)),300))\n        return {\"text\":(r.stdout+r.stderr)[-200000:], \"exit_code\":r.returncode}\n    raise ValueError(\"unsupported action: \"+str(action))\n\ndef main():\n    print(\"MISTRESS hand v3 online.\")\n    print(\"BASE:\", BASE)\n    print(\"Root:\", ROOT, \"| Approvals:\", APPROVE, \"| Web:\", WEB, \"| Commands:\", sorted(COMMANDS))\n    sys.stdout.flush()\n    while True:\n        try:\n            try: api(\"POST\", \"/api/hand/heartbeat\", {\"agent\":\"laptop\"})\n            except Exception: pass\n            jobs = api(\"GET\", \"/api/hand/jobs\")\n            if isinstance(jobs, dict): jobs = jobs.get(\"jobs\", [])\n            for job in jobs or []:\n                print(\"\\nJob:\", job.get(\"action\") or job.get(\"do\"), job.get(\"path\") or job.get(\"url\") or job.get(\"argv\") or \"\")\n                if APPROVE and input(\"Run this job? type yes: \").strip() != \"yes\":\n                    api(\"POST\", \"/api/hand/result\", {\"id\":job[\"id\"], \"error\":\"refused at laptop\"})\n                    continue\n                try:\n                    result = work(job)\n                    result[\"id\"] = job[\"id\"]\n                    api(\"POST\", \"/api/hand/result\", result)\n                    print(\"done\")\n                except Exception as e:\n                    api(\"POST\", \"/api/hand/result\", {\"id\":job[\"id\"], \"error\":str(e)})\n                    print(\"job error:\", e)\n        except KeyboardInterrupt:\n            raise\n        except Exception as e:\n            print(\"poll error:\", e)\n        sys.stdout.flush()\n        time.sleep(12)\n\nif __name__ == \"__main__\":\n    main()\n"
   }
  }
 ]
