@@ -655,7 +655,7 @@ async function turn(nudge,hidden){
  busy=true;ctrl=new AbortController();$("send").textContent="Interrupt";
  const a={role:"assistant",content:"",tools:[]};S.msgs.push(a);paint(!nudge);
  const asked0=nudge||S.msgs.at(-2)?.content||"",bench=new Set();let job=jobFor(asked0,nudge);
- if(FRAME&&S.cfg.vision)job="vision";
+ if(FRAME&&ids(S.cfg.roles.vision?.models).length)job="vision";
  a.models=[];
  const pick=()=>{const c=chain(job).filter(m=>!bench.has(m)),up=c.filter(m=>!(DOWN[m]>Date.now()));return up.find(m=>!NOTOOLS.has(m))||up[0]||c[0]||chain("talk")[0]};
  const ask=async(o,tries=0)=>{const id=nowModel=pick(),mute=NOTOOLS.has(id);
