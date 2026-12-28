@@ -28,5 +28,10 @@
   "id": "119d98c4-aed7-4b63-bec6-b5b05133bfa1",
   "ok": true,
   "output": "saved WHERE_IS_THE_HAND.txt"
+ },
+ {
+  "id": "1dd039e8-203a-479d-9e2d-ddcaca115c37",
+  "ok": true,
+  "output": "saved HAND_STATUS.txt"
  }
 ]
