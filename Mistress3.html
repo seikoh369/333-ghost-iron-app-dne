@@ -155,14 +155,13 @@ M.S.skills.push({name:"flesh",content:"I am load-bearing.",on:true}); M.save();'
 
 <aside id="set">
  <div style="display:flex;align-items:center"><h3 style="flex:1">Brain</h3><button id="setX">✕</button></div>
- <label>Base URL (OpenAI-compatible)</label><input type="text" id="cfgBase">
- <label>API key</label><input type="password" id="cfgKey">
- <label>Talking: model ID</label><input type="text" id="cfgModel">
- <label>Her code: model ID (empty = the talking model)</label><input type="text" id="cfgCode">
- <label>Big jobs: model ID (empty = the code model)</label><input type="text" id="cfgBig">
- <label>Vision: model ID (empty = the talking model)</label><input type="text" id="cfgVision" placeholder="provider/model-with-image-input">
- <p class="note">Vision is used for camera frames when the camera is on. It must accept image input; tool support is still required for her to act. It cannot see inside cross-origin video embeds.</p>
- <p class="note">Each box can hold several, with commas between: the first is used, the next steps in if it fails. Big jobs start when you ask for something big, when a message starts with "big:", or when the code model gets stuck on something you asked for. Never on her own.</p>
+ <label>Routers — each keeps its own base URL and API key</label>
+ <div id="routerList"></div><button type="button" id="routerAdd">Add router</button>
+ <p class="note">Use an OpenAI-compatible API base such as https://router.example/v1. Sapient Directive is included; paste its actual endpoint and key. Keys stay in this browser and are sent only to their own router.</p>
+ <label>Assignments — choose a router, then model IDs with commas for fallbacks</label>
+ <div id="roleRoutes"></div>
+ <p class="note">Talking, code, big jobs and vision can use different routers concurrently. An empty assignment falls back in this order: vision → talking; code → talking; big jobs → code → talking. Vision needs image input and tool support.</p>
+ <p class="note">Big jobs start when you ask for something big, when a message starts with "big:", or when the code model gets stuck on something you asked for. Never on her own.</p>
  <button id="brainTest" style="margin-top:10px">Test her brain</button> <p class="note" id="brainOut" style="white-space:pre-line">Two tiny requests per model, to check each can use her tools. Nothing is carried out.</p>
  <p class="note" id="scores" style="white-space:pre-line"></p><button id="scoreX">Clear the scores</button>
  <label>Daily limit for what she does unprompted, US$ (0 = none)</label><input type="text" inputmode="decimal" id="cfgLimit">
