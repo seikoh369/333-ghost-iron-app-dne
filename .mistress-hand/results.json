@@ -23,5 +23,10 @@
   "id": "4b0cf7e2-bf28-480b-a955-0eb5979edf8e",
   "ok": false,
   "output": "no such file"
+ },
+ {
+  "id": "119d98c4-aed7-4b63-bec6-b5b05133bfa1",
+  "ok": true,
+  "output": "saved WHERE_IS_THE_HAND.txt"
  }
 ]
