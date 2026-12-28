@@ -826,12 +826,13 @@ const BRAIN_TESTS=[
  ["Your page contains exactly this text: Good evening…\nChange it to: Good night…\nUse write_source.",c=>c.name==="write_source"&&c.x.old==="Good evening…"&&/Good night/.test(c.x.new||"")]];
 $("scoreX").onclick=()=>{SCORE={};try{localStorage.removeItem("mistress-models")}catch(e){}showScores()};
 $("brainTest").onclick=async()=>{const out=$("brainOut");if(busy){toast("Wait for her to finish");return}
- saveCfg();if(!S.cfg.model){out.textContent="Fill in the model ID first.";return}
+ saveCfg();const routes=[...new Map(["talk","code","big","vision"].flatMap(roleRoutes).map(r=>[routeKey(r),r])).values()];
+ if(!routes.length){out.textContent="Fill in at least the Talking model first.";return}
  busy=true;ctrl=new AbortController();const lines=[];
- for(const id of chain("big")){let good=0;const bad=[],say=t=>{lines.push(short(id)+": "+t);out.textContent=lines.join("\n")};
-  out.textContent=[...lines,short(id)+": testing…"].join("\n");
+ for(const route of routes){const id=route.model,key=routeKey(route);let good=0;const bad=[],say=t=>{lines.push(route.routerName+" / "+short(id)+": "+t);out.textContent=lines.join("\n")};
+  out.textContent=[...lines,route.routerName+" / "+short(id)+": testing…"].join("\n");
   try{for(const[q,right]of BRAIN_TESTS){
-   const{calls}=await call({model:id,temperature:.2,tools:TOOLS,tool_choice:"auto",messages:[{role:"system",content:"You control an app through tools. Answer the request with exactly one tool call and the right arguments."},{role:"user",content:q}]});
+   const{calls}=await call({route,model:id,temperature:.2,tools:TOOLS,tool_choice:"auto",messages:[{role:"system",content:"You control an app through tools. Answer the request with exactly one tool call and the right arguments."},{role:"user",content:q}]});
    const got=calls.map(c=>{let x=null;try{x=JSON.parse(c.args||"{}")}catch(e){}return{name:c.name,x:x||{}}});
    got.some(right)?good++:bad.push(got.length?"sent "+got.map(c=>c.name+" "+JSON.stringify(c.x)).join(", ").slice(0,160):"used no tool")}
    NOTOOLS.delete(id);delete DOWN[id];
