@@ -58,5 +58,13 @@
    "path": "HAND_STATUS.txt",
    "text": "MISTRESS can write in this folder. Agent source and protocol file are absent. This file marks the reachable work folder."
   }
+ },
+ {
+  "id": "d9fa4de3-6ddf-44ab-8c28-155f0fa99755",
+  "t": 1798486044263,
+  "kind": "read",
+  "payload": {
+   "path": "~/mistress_hand.py"
+  }
  }
 ]
