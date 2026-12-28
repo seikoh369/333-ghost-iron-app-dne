@@ -7,5 +7,13 @@
    "path": "mistress_reach_probe.txt",
    "text": "MISTRESS reach probe. Delete when finished."
   }
+ },
+ {
+  "id": "47419568-75f4-4f3a-9221-b0c1d400f458",
+  "t": 1798484543786,
+  "kind": "read",
+  "payload": {
+   "path": "mistress_reach_probe.txt"
+  }
  }
 ]
