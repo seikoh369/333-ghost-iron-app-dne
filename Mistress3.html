@@ -694,7 +694,7 @@ async function turn(nudge,hidden){
    paint();const sig=calls.map(t=>t.name+t.args+t.res).join("|");
    for(const t of calls)if(CODE_TOOLS.test(t.name)){if(SAVED.test(t.res))score(nowModel,"saved");else if(!NOT_ITS_FAULT.test(t.res)){score(nowModel,"refused");refused++}}
    if(calls.some(t=>t.name==="look"))job="talk";                         /* only the talking model gets pictures */
-   else if(job==="talk"&&S.forge&&ids(S.cfg.code).length&&calls.some(t=>t.name==="read_source"||CODE_TOOLS.test(t.name)&&!SAVED.test(t.res)&&!NOT_ITS_FAULT.test(t.res))){job="code";refused=0}
+   else if(job==="talk"&&S.forge&&roleRoutes("code").some(r=>r.role==="code")&&calls.some(t=>t.name==="read_source"||CODE_TOOLS.test(t.name)&&!SAVED.test(t.res)&&!NOT_ITS_FAULT.test(t.res))){job="code";refused=0}
    if(sig===last)stuck++;else stuck=0;last=sig;
    if(stuck>1||refused>2){const over=!calls.every(t=>NOT_ITS_FAULT.test(t.res))&&stepUp();if(!over&&stuck>1)break;refused=stuck=0;last="";if(over)rounds=Math.min(28,round+10)}}
   if(acted&&!a.content.trim()){job="talk";
