@@ -10,9 +10,11 @@
         "import urllib.request,re,json; s=urllib.request.urlopen('https://raw.githubusercontent.com/seikoh369/333-ghost-iron-app-dne/main/Mistress3.html').read().decode(); m=re.search(r'<script type=\"application/json\" id=\"baked-patches\">([\\s\\S]*?)</script>',s); p=json.loads(m.group(1)) if m else {}; print('bytes',len(s)); print('baked patches',list(p)); print('bureau in core', 'mistress-bureau' in s.split('<script type=\"application/json\" id=\"baked-patches\">')[0]); print('baked bureau bytes',len(p.get('the_bureau',{}).get('code',''))); print('baked cloud bytes',len(p.get('cloud_hand',{}).get('code','')))"
       ]
     },
-    "status": "queued",
+    "status": "running",
     "createdAt": 1798482507165,
-    "updatedAt": 1798482507165
+    "updatedAt": 1798482507165,
+    "claimedBy": "2758335e-fdd5-49c9-a806-f850058bc9ed",
+    "claimedAt": 1798482513492
   },
   {
     "id": "d0cbea66-d669-4511-8c72-9c188525b46e",
