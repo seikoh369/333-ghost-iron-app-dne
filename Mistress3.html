@@ -649,7 +649,7 @@ function why(e){const m=e.message||"";
 async function turn(nudge,hidden){
  if(nudge&&(busy||LATCH.on||overLimit()))return;
  if(busy){ctrl.abort();return}
- if(!S.cfg.model){toast("No brain yet: ⚙ → model id");return}
+ if(!roleRoutes("talk").length){toast("No talking brain yet: ⚙ → Assignments → Talking");return}
  if(nudge)S.msgs.push({role:"user",content:nudge,hidden:!!hidden});
  else{const v=$("in").value.trim();if(!v)return;S.msgs.push({role:"user",content:v,saw:snap()});$("in").value=""}
  busy=true;ctrl=new AbortController();$("send").textContent="Interrupt";
