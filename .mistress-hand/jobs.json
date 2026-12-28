@@ -10,10 +10,12 @@
         "import sys,requests; print(sys.version); print('requests',requests.__version__)"
       ]
     },
-    "status": "running",
+    "status": "failed",
     "createdAt": 1798482404958,
     "updatedAt": 1798482404958,
     "claimedBy": "2758335e-fdd5-49c9-a806-f850058bc9ed",
-    "claimedAt": 1798482416831
+    "claimedAt": 1798482416831,
+    "error": "[Errno 2] No such file or directory: 'python'",
+    "completedAt": 1798482418282
   }
 ]
