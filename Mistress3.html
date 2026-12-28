@@ -318,7 +318,7 @@ function md(src){let s=esc(src||"");const blocks=[];
  return s}
 const nearEnd=L=>L.scrollHeight-L.scrollTop-L.clientHeight<160;
 function paintLive(a){if(liveT)return;liveT=requestAnimationFrame(()=>{liveT=0;const L=$("log"),t=L.lastElementChild?.querySelector(".t");
- if(!t||S.msgs.at(-1)!==a)return;const end=nearEnd(L);t.textContent=a.content;if(end)L.scrollTop=L.scrollHeight})}
+ if(!t||S.msgs.at(-1)!==a)return;const end=nearEnd(L);t.innerHTML=md(a.content);if(end)L.scrollTop=L.scrollHeight})}
 function paint(end){const L=$("log"),all=S.msgs.filter(m=>!m.hidden),at=L.scrollTop;end=end===true||nearEnd(L);
  L.innerHTML=(all.length>80?'<p class="note" style="text-align:center">Showing the last 80 messages</p>':"")+all.slice(-80).map(m=>{
   const many=new Map();(m.tools||[]).forEach(t=>{const k=t.name+(t.res?" · "+(t.res.length>160?t.res.slice(0,157)+"…":t.res):"");many.set(k,(many.get(k)||0)+1)});
