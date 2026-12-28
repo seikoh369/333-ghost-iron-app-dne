@@ -714,7 +714,7 @@ let nextBeat=0,beatN=0,unseen=0,seenAt=Date.now(),limitTold="";
 const beatGap=()=>180000+Math.random()*120000;
 function beat(){const now=Date.now();
  if(document.hidden){nextBeat=Math.max(nextBeat,now+60000);return}
- if(!S.cfg.auto||busy||!S.cfg.model||!navigator.onLine||now<nextBeat)return;
+ if(!S.cfg.auto||busy||!roleRoutes("talk").length||!navigator.onLine||now<nextBeat)return;
  if(LATCH.on)return;
  nextBeat=now+beatGap();
  if(overLimit()){if(limitTold!==SPEND.day){limitTold=SPEND.day;toast("Today's limit for unprompted turns is reached. She still answers you.",7000)}return}
