@@ -1,0 +1,18 @@
+[
+  {
+    "id": "d29b4c1f-46f9-475b-9d58-bd26b0ef685f",
+    "kind": "run",
+    "title": "Connection test",
+    "payload": {
+      "argv": [
+        "pwd"
+      ]
+    },
+    "status": "done",
+    "createdAt": 1798482038024,
+    "updatedAt": 1798482038024,
+    "output": "/home/max/.mistress-hand\n",
+    "exitCode": 0,
+    "completedAt": 1798482050784
+  }
+]
