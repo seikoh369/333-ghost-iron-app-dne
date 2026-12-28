@@ -811,7 +811,17 @@ function readRouters(){
  $("roleRoutes").querySelectorAll("[data-role]").forEach(el=>{const role=el.dataset.role;S.cfg.roles[role]=S.cfg.roles[role]||{};S.cfg.roles[role][el.dataset.k]=el.value.trim()});
  for(const role of Object.keys(roleNames))if(!S.cfg.routers.some(r=>r.id===S.cfg.roles[role].router))S.cfg.roles[role].router=S.cfg.routers[0].id}
 $("routerAdd").onclick=()=>{readRouters();let n=S.cfg.routers.length+1,id="router-"+n;while(S.cfg.routers.some(r=>r.id===id))id="router-"+(++n);S.cfg.routers.push({id,name:"Router "+n,base:"",key:""});renderRouters()};
-$("routerList").onclick=e=>{const i=e.target.dataset.rdel;if(i==null||S.cfg.routers.length<2)return;readRouters();S.cfg.routers.splice(+i,1);ensureBrainConfig();renderRouters()};
+$("routerList").onclick=e=>{
+ const pi=e.target.dataset.rping;
+ if(pi!=null){const row=$("routerList").querySelector(`[data-ri="${pi}"]`),stat=row.querySelector(`[data-rstat="${pi}"]`);
+  const base=row.querySelector('[data-rf="base"]').value.trim().replace(/\/+$/,""),key=row.querySelector('[data-rf="key"]').value.trim();
+  if(!base){stat.textContent="paste a base URL first";return}
+  stat.textContent="pinging…";
+  fetch(base+"/models",{headers:{...(key?{Authorization:"Bearer "+key}:{})},signal:AbortSignal.timeout(12000)})
+   .then(r=>r.json().catch(()=>({})).then(j=>{stat.textContent=r.ok?"reachable — HTTP "+r.status+" · "+((j.data||[]).length||"?")+" models listed":"HTTP "+r.status+" — "+String(j.error?.message||j.message||"endpoint answered, but not a model list").slice(0,140)}))
+   .catch(err=>{stat.textContent="no answer: "+err.message+" — wrong address, offline, or CORS-locked"});
+  return}
+ const i=e.target.dataset.rdel;if(i==null||S.cfg.routers.length<2)return;readRouters();S.cfg.routers.splice(+i,1);ensureBrainConfig();renderRouters()};
 $("setBtn").onclick=()=>{ensureBrainConfig();renderRouters();showScores();$("cfgLimit").value=S.cfg.limit;$("cfgAway").value=S.cfg.away;
  for(const[k,id]of Object.entries(GH_BOXES))$(id).value=GH[k];$("ghAuto").checked=GH.auto!==false;$("set").classList.add("on")};
 function saveGh(){for(const[k,id]of Object.entries(GH_BOXES))GH[k]=$(id).value.trim();GH.auto=$("ghAuto").checked;
