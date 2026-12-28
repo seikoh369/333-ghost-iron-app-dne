@@ -253,7 +253,7 @@ const routerId=name=>{const base=String(name||"router").toLowerCase().replace(/[
 function ensureBrainConfig(){
  const c=S.cfg,legacy={talk:c.model,code:c.code,big:c.big,vision:c.vision};
  if(!Array.isArray(c.routers))c.routers=[];
- c.routers=c.routers.map((r,i)=>({id:String(r.id||routerId(r.name)||"router-"+(i+1)),name:String(r.name||"Router "+(i+1)),base:String(r.base||""),key:String(r.key||"")}));
+ c.routers=c.routers.map((r,i)=>({id:String(r.id||routerId(r.name)||"router-"+(i+1)),name:String(r.name||"Router "+(i+1)),base:String(r.base||""),key:String(r.key||""),protocol:r.protocol==="responses"?"responses":"chat"}));
  if(!c.routers.length)c.routers.push({id:"openrouter",name:"OpenRouter",base:c.base||"https://openrouter.ai/api/v1",key:c.key||""});
  if(!c.routers.some(r=>r.id==="sapient-directive"))c.routers.push({id:"sapient-directive",name:"Sapient Directive",base:"",key:""});
  const first=c.routers.find(r=>r.base)||c.routers[0];c.roles=c.roles&&typeof c.roles==="object"?c.roles:{};
