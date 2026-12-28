@@ -8,8 +8,10 @@
         "pwd"
       ]
     },
-    "status": "queued",
+    "status": "running",
     "createdAt": 1798482038024,
-    "updatedAt": 1798482038024
+    "updatedAt": 1798482038024,
+    "claimedBy": "2758335e-fdd5-49c9-a806-f850058bc9ed",
+    "claimedAt": 1798482049123
   }
 ]
