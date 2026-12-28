@@ -13,5 +13,20 @@
     "status": "queued",
     "createdAt": 1798482507165,
     "updatedAt": 1798482507165
+  },
+  {
+    "id": "d0cbea66-d669-4511-8c72-9c188525b46e",
+    "kind": "run",
+    "title": "Verify laptop Python runtime",
+    "payload": {
+      "argv": [
+        "python3",
+        "-c",
+        "import sys,requests; print(sys.version.split()[0]); print('requests',requests.__version__)"
+      ]
+    },
+    "status": "queued",
+    "createdAt": 1798482509448,
+    "updatedAt": 1798482509448
   }
 ]
