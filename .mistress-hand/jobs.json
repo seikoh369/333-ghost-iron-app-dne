@@ -24,5 +24,13 @@
    "path": "mistress_reach_probe.txt",
    "text": ""
   }
+ },
+ {
+  "id": "ea734a1c-0a73-4f3a-9c76-1e8645356e2c",
+  "t": 1798484905431,
+  "kind": "read",
+  "payload": {
+   "path": "mistress_hand.py"
+  }
  }
 ]
