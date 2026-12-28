@@ -32,5 +32,13 @@
   "payload": {
    "path": "mistress_hand.py"
   }
+ },
+ {
+  "id": "4b0cf7e2-bf28-480b-a955-0eb5979edf8e",
+  "t": 1798485017446,
+  "kind": "read",
+  "payload": {
+   "path": "HAND_PROTOCOL.md"
+  }
  }
 ]
