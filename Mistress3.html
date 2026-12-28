@@ -707,7 +707,10 @@ async function turn(nudge,hidden){
  const ask=async(o,tries=0)=>{const route=pick();if(!route)throw new Error("No model assigned for "+job);const id=nowModel=route.model,key=routeKey(route),mute=NOTOOLS.has(key);
   if(a.models.at(-1)!==route.routerName+" / "+id){a.models.push(route.routerName+" / "+id);score(key,"turns");paint()}
   try{return await call({route,model:id,temperature:0.9,messages:[...build(mute,job!=="talk"),...(o?.say||o?.push||[])],...(mute||o?.say?{}:{tools:TOOLS,tool_choice:"auto"})},t=>{a.content=t;paintLive(a)})}
-  catch(e){if(e.name==="AbortError"||e.status===401||e.status===402||/Failed to fetch|NetworkError|Load failed/i.test(e.message))throw e;
+  catch(e){const network=/Failed to fetch|NetworkError|Load failed/i.test(e.message);
+   if(e.name==="AbortError"||e.status===401||e.status===402)throw e;
+   if(network&&tries<3){a.content="";await sleep(900*(tries+1));return ask(o,tries+1)}
+   if(network)throw e;
    const mum=!mute&&!o?.say&&[400,404,422].includes(e.status)&&/tool|function/i.test(e.message);
    if(mum)NOTOOLS.add(key);else DOWN[key]=Date.now()+300000;
    const nx=pick();if((!nx||routeKey(nx)===key&&!mum)||tries>5){delete DOWN[key];throw e}
