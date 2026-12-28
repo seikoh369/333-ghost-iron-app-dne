@@ -821,6 +821,7 @@ $("ghTest").onclick=async()=>{saveGh();if(!GH.token){toast("Paste the token firs
  try{await ghApi("GET");toast("GitHub: token works, file found",5000)}catch(e){toast("GitHub "+e.message,6000)}};
 $("setX").onclick=()=>$("set").classList.remove("on");
 function saveCfg(){readRouters();ensureBrainConfig();
+ S.cfg.relay=$("cfgRelay").value.trim();
  for(const[k,id]of[["limit","cfgLimit"],["away","cfgAway"]]){const n=parseFloat($(id).value);if(n>=0)S.cfg[k]=n}
  saveGh();save()}
 $("cfgSave").onclick=()=>{saveCfg();$("set").classList.remove("on");toast("Brain wired")};
