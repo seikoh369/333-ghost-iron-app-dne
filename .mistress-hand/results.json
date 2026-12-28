@@ -14,5 +14,22 @@
     "output": "/home/max/.mistress-hand\n",
     "exitCode": 0,
     "completedAt": 1798482050784
+  },
+  {
+    "id": "c6b97615-4280-4e59-a9b4-01cf112592cf",
+    "kind": "run",
+    "title": "Diagnose laptop Python environment",
+    "payload": {
+      "argv": [
+        "python",
+        "-c",
+        "import sys,requests; print(sys.version); print('requests',requests.__version__)"
+      ]
+    },
+    "status": "failed",
+    "createdAt": 1798482404958,
+    "updatedAt": 1798482404958,
+    "error": "[Errno 2] No such file or directory: 'python'",
+    "completedAt": 1798482418282
   }
 ]
