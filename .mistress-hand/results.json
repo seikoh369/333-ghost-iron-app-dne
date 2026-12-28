@@ -31,5 +31,23 @@
     "updatedAt": 1798482404958,
     "error": "[Errno 2] No such file or directory: 'python'",
     "completedAt": 1798482418282
+  },
+  {
+    "id": "4ffc3702-c9a6-4f1b-9692-32161206c56d",
+    "kind": "run",
+    "title": "Inspect served body persistence",
+    "payload": {
+      "argv": [
+        "python3",
+        "-c",
+        "import urllib.request,re,json; s=urllib.request.urlopen('https://raw.githubusercontent.com/seikoh369/333-ghost-iron-app-dne/main/Mistress3.html').read().decode(); m=re.search(r'<script type=\"application/json\" id=\"baked-patches\">([\\s\\S]*?)</script>',s); p=json.loads(m.group(1)) if m else {}; print('bytes',len(s)); print('baked patches',list(p)); print('bureau in core', 'mistress-bureau' in s.split('<script type=\"application/json\" id=\"baked-patches\">')[0]); print('baked bureau bytes',len(p.get('the_bureau',{}).get('code',''))); print('baked cloud bytes',len(p.get('cloud_hand',{}).get('code','')))"
+      ]
+    },
+    "status": "done",
+    "createdAt": 1798482507165,
+    "updatedAt": 1798482507165,
+    "output": "Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n  File \"/usr/lib/python3.12/json/__init__.py\", line 346, in loads\n    return _default_decoder.decode(s)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/json/decoder.py\", line 337, in decode\n    obj, end = self.raw_decode(s, idx=_w(s, 0).end())\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/lib/python3.12/json/decoder.py\", line 355, in raw_decode\n    raise JSONDecodeError(\"Expecting value\", s, err.value) from None\njson.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)\n",
+    "exitCode": 1,
+    "completedAt": 1798482516450
   }
 ]
