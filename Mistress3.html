@@ -838,9 +838,15 @@ $("routerList").onclick=e=>{
   const base=row.querySelector('[data-rf="base"]').value.trim().replace(/\/+$/,""),key=row.querySelector('[data-rf="key"]').value.trim();
   if(!base){stat.textContent="paste a base URL first";return}
   stat.textContent="pinging…";
-  fetch(base+"/models",{headers:{...(key?{Authorization:"Bearer "+key}:{})},signal:AbortSignal.timeout(12000)})
+  const relay=String(S.cfg.relay||"").replace(/\/+$/,""),door=relay?relay+"/"+base:base;
+  fetch(door+"/models",{headers:{...(key?{Authorization:"Bearer "+key}:{})},signal:AbortSignal.timeout(12000)})
    .then(r=>r.json().catch(()=>({})).then(j=>{stat.textContent=r.ok?"reachable — HTTP "+r.status+" · "+((j.data||[]).length||"?")+" models listed":"HTTP "+r.status+" — "+String(j.error?.message||j.message||"endpoint answered, but not a model list").slice(0,140)}))
-   .catch(err=>{stat.textContent="no answer: "+err.message+" — wrong address, offline, or CORS-locked"});
+   .catch(async err=>{
+    if(relay){stat.textContent="relay failed too: "+err.message;return}
+    try{const u=new URL(base);
+     const head=await fetch(u.origin,{method:"HEAD",mode:"no-cors",signal:AbortSignal.timeout(8000)});
+     stat.textContent="host EXISTS (opaque reply) but browser blocked the API path → CORS-locked. Fix: local relay in ⚙ → Local relay, or use a router that carries this provider."}
+    catch(e2){stat.textContent="host itself unreachable: wrong address, offline, or DNS. Check the base URL spelling."}});
   return}
  const i=e.target.dataset.rdel;if(i==null||S.cfg.routers.length<2)return;readRouters();S.cfg.routers.splice(+i,1);ensureBrainConfig();renderRouters()};
 $("setBtn").onclick=()=>{ensureBrainConfig();renderRouters();showScores();$("cfgLimit").value=S.cfg.limit;$("cfgAway").value=S.cfg.away;
