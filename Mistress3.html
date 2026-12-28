@@ -668,11 +668,11 @@ async function turn(nudge,hidden){
    toast(!nx||routeKey(nx)===key?"This model can't use tools: she can talk, not act. Pick another under ⚙":short(id)+(mum?" can't use tools: ":" failed: ")+short(nx.model)+" takes over",8000);
    a.content="";return ask(o,tries+1)}};
  /* stuck: hand over to a stronger or simply another model. Big ones only for what the user asked */
- const stepUp=()=>{const was=nowModel,left=l=>l.filter(m=>!bench.has(m)&&!NOTOOLS.has(m)&&m!==was);bench.add(was);
-  if(job==="talk"&&S.forge&&left(ids(S.cfg.code)).length)job="code";
-  else if(job!=="big"&&S.forge&&!nudge&&left(ids(S.cfg.big)).length)job="big";
-  else if(!left([...(job==="big"?ids(S.cfg.big):[]),...(job!=="talk"?ids(S.cfg.code):[])]).length)return false;
-  toast(short(was)+" is stuck: "+short(pick())+" takes over",5000);return true};
+ const stepUp=()=>{const was=nowModel,left=l=>roleRoutes(l).filter(r=>!bench.has(routeKey(r))&&!NOTOOLS.has(routeKey(r))&&r.model!==was);bench.add(was);
+  if(job==="talk"&&S.forge&&left("code").length)job="code";
+  else if(job!=="big"&&S.forge&&!nudge&&left("big").length)job="big";
+  else if(!left(job).length)return false;
+  toast(short(was)+" is stuck: "+short(pick()?.model)+" takes over",5000);return true};
  const asked=nudge||[...S.msgs].reverse().find(m=>m.role==="user")?.content||"";
  let acted=false,pushed=false,last="",stuck=0,refused=0,rounds=12;const tried={};
  try{
