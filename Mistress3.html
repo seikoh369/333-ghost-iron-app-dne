@@ -626,7 +626,9 @@ function build(plain,blind){const m=[{role:"system",content:sys()}];
  return m}
 async function call(body,onD){const route=body.route||roleRoutes("talk").find(r=>r.model===body.model);
  if(!route?.base)throw new Error("No API base URL for "+(route?.routerName||"this router")+". Add it under ⚙ → Routers.");
- const base=route.base.replace(/\/+$/,"");
+ const rawBase=route.base.replace(/\/+$/,"");
+ const relay=String(S.cfg.relay||"").replace(/\/+$/,"");
+ const base=relay?relay+"/"+rawBase:rawBase;   /* local relay: CORS-locked routers travel through your machine */
  const proto=S.cfg.routers.find(x=>x.id===route.router)?.protocol||"chat";
  if(proto==="responses"){
   const msgs=[...(body.messages||[])];
