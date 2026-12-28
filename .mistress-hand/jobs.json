@@ -49,5 +49,14 @@
    "path": "WHERE_IS_THE_HAND.txt",
    "text": "MISTRESS reach check. If you find this file, tell me its folder path. This hand can write here, but mistress_hand.py and HAND_PROTOCOL.md are absent."
   }
+ },
+ {
+  "id": "1dd039e8-203a-479d-9e2d-ddcaca115c37",
+  "t": 1798485044200,
+  "kind": "write",
+  "payload": {
+   "path": "HAND_STATUS.txt",
+   "text": "MISTRESS can write in this folder. Agent source and protocol file are absent. This file marks the reachable work folder."
+  }
  }
 ]
