@@ -680,7 +680,7 @@ async function turn(nudge,hidden){
    const{text,calls,cut}=await ask();
    a.content=text;
    if(!calls.length){                                     /* open models often describe an edit instead of making it: push once */
-    if(acted||pushed||NOTOOLS.has(nowModel)||!S.forge||!ASKS_EDIT.test(asked)||!CLAIMS_EDIT.test(text))break;
+    if(acted||pushed||NOTOOLS.has(roleRoutes(job).find(r=>r.model===nowModel)?.router+"\n"+nowModel)||!S.forge||!ASKS_EDIT.test(asked)||!CLAIMS_EDIT.test(text))break;
     pushed=true;const{text:t2,calls:c2}=await ask({push:[{role:"assistant",content:text},{role:"user",content:"(No tool was called, so nothing has changed. Make the change now with write_source, patch or set_theme.)"}]});
     if(!c2.length){a.content=text;break}
     a.content=t2;calls.push(...c2)}
