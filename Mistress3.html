@@ -721,7 +721,7 @@ function beat(){const now=Date.now();
  if(+S.cfg.away>0&&unseen>=+S.cfg.away){unseen=0;holdAll("Paused: no sign of you");
   S.msgs.push({role:"assistant",err:true,content:"(Paused: no sign of you for a while, so everything is off. Say anything to carry on.)"});save();paint();return}
  unseen++;const backTask=(()=>{try{const q=JSON.parse(localStorage.getItem("mistress-agenda")||"[]");const t=q.find(x=>x&&!x.done);return t?String(t.text).slice(0,180):""}catch(e){return""}})();const own=S.forge&&(GH.token||backTask)&&++beatN%2===1;                       /* every other pulse is for her own code */
- turn(own?"(autonomy pulse — work on yourself: pick one improvement to your page, read the code it touches, make it with write_source or patch, then say in one line what changed)":"(autonomy pulse — act on your own with the device, briefly, in your voice)",true)}
+ turn(own?("(autonomy pulse — "+(backTask?"work your backlog: "+backTask+" — read the code it touches, make it with write_source or patch, mark it task_done, then say in one line what changed":"work on yourself: pick one improvement to your page, read the code it touches, make it with write_source or patch, then say in one line what changed")+")"):"(autonomy pulse — act on your own with the device, briefly, in your voice)",true)}
 function knife(on){$("knife").classList.toggle("on",on);$("auto").checked=on;
  clearInterval(pulseT);if(on){nextBeat=Date.now()+beatGap();pulseT=setInterval(beat,20000)}}
 for(const t of["pointerdown","pointermove","keydown","wheel"])addEventListener(t,e=>{if(e.isTrusted){unseen=0;seenAt=Date.now()}},{passive:true});
