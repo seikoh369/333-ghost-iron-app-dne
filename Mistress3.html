@@ -323,7 +323,7 @@ function paint(end){const L=$("log"),all=S.msgs.filter(m=>!m.hidden),at=L.scroll
  L.innerHTML=(all.length>80?'<p class="note" style="text-align:center">Showing the last 80 messages</p>':"")+all.slice(-80).map(m=>{
   const many=new Map();(m.tools||[]).forEach(t=>{const k=t.name+(t.res?" · "+(t.res.length>160?t.res.slice(0,157)+"…":t.res):"");many.set(k,(many.get(k)||0)+1)});
   const chips=[...many].map(([k,n])=>`<span class="chip">${esc(k)}${n>1?" ×"+n:""}</span>`).join("")+(m.saw?'<span class="chip">picture sent</span>':"");
-  return`<div class="m ${m.role}"><div class="who">${m.role==="user"?"you":esc(S.theme.title)+(m.models?.length?" · "+esc(m.models.map(short).join(" → ")):"")}</div>${chips?`<div class="chips">${chips}</div>`:""}<div class="t">${esc(m.content)}</div></div>`}).join("")||
+  return`<div class="m ${m.role}"><div class="who">${m.role==="user"?"you":esc(S.theme.title)+(m.models?.length?" · "+esc(m.models.map(short).join(" → ")):"")}</div>${chips?`<div class="chips">${chips}</div>`:""}<div class="t">${m.role==="assistant"?md(m.content):esc(m.content)}</div></div>`}).join("")||
  `<div class="m"><div class="t note">She is listening. Say something worth her attention.</div></div>`;
  L.scrollTop=end?L.scrollHeight:at}
 
