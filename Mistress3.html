@@ -626,7 +626,26 @@ function build(plain,blind){const m=[{role:"system",content:sys()}];
  return m}
 async function call(body,onD){const route=body.route||roleRoutes("talk").find(r=>r.model===body.model);
  if(!route?.base)throw new Error("No API base URL for "+(route?.routerName||"this router")+". Add it under ⚙ → Routers.");
- const base=route.base.replace(/\/+$/,"");const r=await fetch(base+"/chat/completions",
+ const base=route.base.replace(/\/+$/,"");
+ const proto=S.cfg.routers.find(x=>x.id===route.router)?.protocol||"chat";
+ if(proto==="responses"){
+  const msgs=[...(body.messages||[])];
+  if(body.tools?.length)msgs.unshift({role:"system",content:"You can call tools. When you need one, output ONLY this JSON: {\"tool_calls\":[{\"name\":\"tool_name\",\"arguments\":{}}]} with no other text. Tools: "+body.tools.map(t=>t.function.name).join(", ")});
+  const r=await fetch(base+"/responses",{method:"POST",referrerPolicy:"no-referrer",
+   headers:{"Content-Type":"application/json",...(route.key?{Authorization:"Bearer "+route.key}:{})},
+   body:JSON.stringify({model:body.model,input:msgs,temperature:body.temperature}),signal:ctrl.signal});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error(j.error?.message||j.message||("HTTP "+r.status));e.status=r.status;throw e}
+  let text=String(j.output_text||"");const calls=[];
+  for(const item of j.output||[]){
+   if(item.type==="function_call"){try{calls.push({name:item.name,x:JSON.parse(item.arguments||"{}")})}catch(e){}}
+   if(item.type==="message")for(const c of item.content||[])if(c.text)text+=c.text}
+  const m=text.match(/\{[\s\S]*"tool_calls"[\s\S]*\}/);
+  if(m){try{const o=JSON.parse(m[0]);for(const c of o.tool_calls||[])calls.push({name:c.name,x:c.arguments||c.x||{}});text=text.replace(m[0],"")}catch(e){}}
+  if(onD)onD(text);
+  return{content:text,calls,usage:j.usage,cost:0};
+ }
+ const r=await fetch(base+"/chat/completions",
  {method:"POST",referrerPolicy:"no-referrer",
   headers:{"Content-Type":"application/json",...(route.key?{Authorization:"Bearer "+route.key}:{})},
   body:JSON.stringify({...body,route:undefined,stream:true,...(/(^|\/\/|\.)openrouter\.ai/.test(base)?{usage:{include:true}}:{})}),signal:ctrl.signal});
