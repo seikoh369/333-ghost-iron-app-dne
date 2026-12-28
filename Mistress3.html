@@ -303,6 +303,19 @@ function download(name,text){try{const url=URL.createObjectURL(new Blob([text],{
  catch(e){toast("Download refused: "+e.message,6000);return false}}
 
 let liveT=0;
+/* THE PEN — her words wear formatting now. Escape first, then markdown; user text stays raw. */
+function md(src){let s=esc(src||"");const blocks=[];
+ s=s.replace(/```(?:[\w+-]+)?\n?([\s\S]*?)```/g,(m,c)=>{blocks.push(c.replace(/\n$/,""));return"\u0001"+(blocks.length-1)+"\u0001"});
+ s=s.replace(/`([^`\n]+)`/g,"<code>$1</code>");
+ s=s.replace(/^###### (.*)$/gm,"<h6>$1</h6>").replace(/^##### (.*)$/gm,"<h5>$1</h5>").replace(/^#### (.*)$/gm,"<h4>$1</h4>").replace(/^### (.*)$/gm,"<h3>$1</h3>").replace(/^## (.*)$/gm,"<h2>$1</h2>").replace(/^# (.*)$/gm,"<h1>$1</h1>");
+ s=s.replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>").replace(/__([^_]+)__/g,"<strong>$1</strong>");
+ s=s.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s.,;:!?)]|$)/gm,"$1<em>$2</em>").replace(/(^|[\s(])_([^_\n]+)_(?=[\s.,;:!?)]|$)/gm,"$1<em>$2</em>");
+ s=s.replace(/^&gt; ?(.*)$/gm,"<blockquote>$1</blockquote>").replace(/<\/blockquote>\n<blockquote>/g,"<br>");
+ s=s.replace(/(?:^[ \t]*(?:[-*+] |\d+\. )[^\n]*\n?)+/gm,b=>"<ul>"+b.trimEnd().split("\n").map(l=>"<li>"+l.replace(/^[ \t]*(?:[-*+] |\d+\. )/,"")+"</li>").join("")+"</ul>");
+ s=s.replace(/^(?:---+|\*\*\*+|___+)\s*$/gm,"<hr>");
+ s=s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer nofollow">$1</a>');
+ s=s.replace(/\u0001(\d+)\u0001/g,(m,i)=>"<pre><code>"+blocks[+i]+"</code></pre>");
+ return s}
 const nearEnd=L=>L.scrollHeight-L.scrollTop-L.clientHeight<160;
 function paintLive(a){if(liveT)return;liveT=requestAnimationFrame(()=>{liveT=0;const L=$("log"),t=L.lastElementChild?.querySelector(".t");
  if(!t||S.msgs.at(-1)!==a)return;const end=nearEnd(L);t.textContent=a.content;if(end)L.scrollTop=L.scrollHeight})}
