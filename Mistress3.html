@@ -257,8 +257,8 @@ let S;{
  S=Object.assign(structuredClone(DEF),stored||{});
  S.cfg=Object.assign({},DEF.cfg,S.cfg);S.theme=Object.assign({},DEF.theme,S.theme);
  S.patches=stored?.patches||S.patches||{};
- if(!stored){const b=document.getElementById("baked-patches");
-  if(b){try{S.patches=JSON.parse(b.textContent)}catch(e){}}}
+ {const b=document.getElementById("baked-patches");
+  if(b){try{S.patches=Object.assign(JSON.parse(b.textContent),S.patches)}catch(e){}}}
 }
 /* Router profiles own their credentials. Roles own a router plus comma-separated model fallbacks. */
 const routerId=name=>{const base=String(name||"router").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,40)||"router";return base};
